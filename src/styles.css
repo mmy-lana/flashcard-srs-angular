@@ -79,3 +79,93 @@ body {
     display: none;
   }
 }
+
+/* Prism syntax highlighting — token colors adapt to the active theme */
+pre[class*='language-'] {
+  margin: 0.75rem 0;
+  padding: 1rem;
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-radius: 0.5rem;
+  background-color: var(--color-surface-muted);
+  color: var(--color-fg);
+  font-size: 0.875rem;
+  line-height: 1.6;
+  overscroll-behavior: contain;
+}
+code[class*='language-'] {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+.token.comment,
+.token.prolog,
+.token.doctype,
+.token.cdata {
+  color: var(--color-fg-muted);
+  font-style: italic;
+}
+.token.punctuation {
+  color: var(--color-fg-muted);
+}
+.token.namespace {
+  opacity: 0.7;
+}
+.token.property,
+.token.tag,
+.token.boolean,
+.token.number,
+.token.constant,
+.token.symbol,
+.token.deleted {
+  color: var(--color-rate-again);
+}
+.token.selector,
+.token.attr-name,
+.token.string,
+.token.char,
+.token.builtin,
+.token.inserted {
+  color: #0f766e;
+}
+.dark .token.selector,
+.dark .token.attr-name,
+.dark .token.string,
+.dark .token.char,
+.dark .token.builtin,
+.dark .token.inserted {
+  color: #5eead4;
+}
+.token.operator,
+.token.entity,
+.token.url,
+.token.variable {
+  color: var(--color-fg);
+}
+.token.atrule,
+.token.attr-value,
+.token.function,
+.token.class-name {
+  color: #2563eb;
+}
+.dark .token.atrule,
+.dark .token.attr-value,
+.dark .token.function,
+.dark .token.class-name {
+  color: #93c5fd;
+}
+.token.keyword {
+  color: #7c3aed;
+}
+.dark .token.keyword {
+  color: #c4b5fd;
+}
+.token.regex,
+.token.important {
+  color: var(--color-rate-hard);
+}
+.token.important,
+.token.bold {
+  font-weight: 600;
+}
+.token.italic {
+  font-style: italic;
+}
