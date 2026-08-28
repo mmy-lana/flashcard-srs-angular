@@ -5,11 +5,16 @@ import type { SrsState } from '../models/srs.model';
 import { toIsoDate } from '../util/date.util';
 import { CardStore } from './card.store';
 import { SessionStore } from './session.store';
+import { SettingsStore } from './settings.store';
 import { StreakStore } from './streak.store';
 
 const TODAY = new Date(2026, 7, 29);
 
-function makeCard(id: string, state: Partial<SrsState> = {}): Card {
+function makeCard(
+  id: string,
+  srsOverrides: Partial<SrsState> = {},
+  cardOverrides: Partial<Card> = {},
+): Card {
   return {
     id,
     deckId: 'deck-1',
@@ -28,8 +33,9 @@ function makeCard(id: string, state: Partial<SrsState> = {}): Card {
       box: 1,
       due: toIsoDate(TODAY),
       lastReviewed: null,
-      ...state,
+      ...srsOverrides,
     },
+    ...cardOverrides,
   };
 }
 
@@ -229,5 +235,31 @@ describe('SessionStore', () => {
     expect(store.canUndo()).toBe(true);
     store.undo();
     expect(store.canUndo()).toBe(false);
+  });
+
+  it('forceAllCards builds the queue from every card, ignoring due dates and newPerDay', () => {
+    const store = TestBed.inject(SessionStore);
+    // Make newPerDay tiny so a due-only queue would be capped to 1.
+    TestBed.inject(SettingsStore).update({ newPerDay: 1 });
+    cardStore.hydrate([
+      makeCard('future-a', { due: toIsoDate(new Date(2026, 8, 5)) }),
+      makeCard('future-b', { due: toIsoDate(new Date(2026, 8, 6)) }),
+      makeCard('due-now', { due: toIsoDate(TODAY) }),
+    ]);
+    store.start('deck-1', TODAY, true);
+    expect(store.state().status).toBe('active');
+    expect(store.state().cardsDue).toBe(3);
+    // due ascending: 'due-now' (today) before the two future cards.
+    expect(store.current()?.id).toBe('due-now');
+  });
+
+  it('forceAllCards with deckId null includes every card across all decks', () => {
+    const store = TestBed.inject(SessionStore);
+    cardStore.hydrate([
+      makeCard('a', { due: toIsoDate(new Date(2026, 9, 1)) }),
+      makeCard('b', { due: toIsoDate(new Date(2026, 9, 2)) }, { deckId: 'deck-2' }),
+    ]);
+    store.start(null, TODAY, true);
+    expect(store.state().cardsDue).toBe(2);
   });
 });

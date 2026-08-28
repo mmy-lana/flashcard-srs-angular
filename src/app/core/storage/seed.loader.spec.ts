@@ -22,7 +22,7 @@ describe('SeedLoader', () => {
     const { decks, cards } = new SeedLoader().load();
     const deckIds = new Set(decks.map((d) => d.id));
     expect(cards.every((c) => deckIds.has(c.deckId))).toBe(true);
-    expect(cards).toHaveLength(8); // 3 + 2 + 2 + 1
+    expect(cards).toHaveLength(64); // 16 + 16 + 16 + 16
   });
 
   it('assigns valid deck colors and default SRS state to new cards', () => {
@@ -49,8 +49,12 @@ describe('SeedLoader', () => {
 
   it('preserves seed card content and tags', () => {
     const { cards } = new SeedLoader().load();
-    const spanish = cards.filter((c) => c.front === 'hola')[0];
-    expect(spanish?.back).toBe('hello');
-    expect(spanish?.tags).toEqual(['greeting']);
+    const ordering = cards.find((c) => c.front.includes('politely order food'));
+    expect(ordering).toBeTruthy();
+    expect(ordering!.back).toContain('Quisiera');
+    expect(ordering!.tags).toContain('ordering');
+    // Sanity: a JS card carries a fenced code block in its back.
+    const equality = cards.find((c) => c.front.includes('`==` and `===`'));
+    expect(equality?.back).toContain('```javascript');
   });
 });
