@@ -1,12 +1,89 @@
 {
   "deck": {
     "name": "Spanish Basics",
-    "description": "Starter Spanish vocabulary.",
+    "description": "Practical travel and conversational Spanish with pronunciation notes and example sentences.",
     "color": "pastel-rose"
   },
   "cards": [
-    { "front": "hola", "back": "hello", "tags": ["greeting"] },
-    { "front": "gracias", "back": "thank you", "tags": ["politeness"] },
-    { "front": "por favor", "back": "please", "tags": ["politeness"] }
+    {
+      "front": "**How do you politely order food or a drink in Spanish?**\n\n*Context: 'I would like a coffee, please.'*",
+      "back": "### **Quisiera un cafe, por favor.**\n\n* **Breakdown:** *Quisiera* = I would like (polite conditional of *querer*).\n* **Pronunciation:** kee-see-EH-rah oon kah-FEH, por fah-VOR.\n* **Alternative:** *Me gustaria un cafe, por favor.*\n* **Tip:** *quisiera* is more deferential than *quiero* (I want).",
+      "tags": ["ordering", "restaurant", "grammar"]
+    },
+    {
+      "front": "**How do you say 'Good morning' in Spanish?**\n\n*Context: greeting someone before noon.*",
+      "back": "### **Buenos dias.**\n\n* **Breakdown:** *buenos* = good, *dias* = days.\n* **Pronunciation:** BWEH-nos DEE-ahs.\n* **Usage:** Use until roughly noon; afterwards switch to *buenas tardes*.\n* **Example:** *Buenos dias, ?como esta usted?* (Good morning, how are you?)",
+      "tags": ["greeting", "time", "politeness"]
+    },
+    {
+      "front": "**How do you ask 'How are you?' in Spanish?**\n\n*Context: both formal and informal.*",
+      "back": "### **?Como estas? / ?Como esta usted?**\n\n* *?Como estas?* — informal (friends, peers).\n* *?Como esta usted?* — formal (strangers, elders).\n* **Pronunciation:** KOH-mo es-TAHS / KOH-mo es-TAH oos-TED.\n* **Common reply:** *Bien, ?y tu?* (Fine, and you?)",
+      "tags": ["greeting", "conversation", "formality"]
+    },
+    {
+      "front": "**How do you say 'thank you' and 'please' in Spanish?**\n\n*Context: basic politeness.*",
+      "back": "### **Gracias** and **Por favor.**\n\n* *Gracias* = thank you. Pronunciation: GRAH-see-ahs.\n* *Muchas gracias* = thank you very much.\n* *Por favor* = please. Pronunciation: por fah-VOR.\n* **Example:** *Un agua, por favor. ¡Gracias!* (A water, please. Thank you!)",
+      "tags": ["politeness", "basics"]
+    },
+    {
+      "front": "**How do you ask 'Where is the restroom?' in Spanish?**\n\n*Context: asking for directions.*",
+      "back": "### **?Donde esta el bano?**\n\n* **Breakdown:** *?donde?* = where, *esta* = is (location), *el bano* = the restroom.\n* **Pronunciation:** DOHN-deh es-TAH el BAH-nyo.\n* **Generalize:** *?Donde esta el hotel?* / *?Donde esta el aeropuerto?*\n* **Reply pattern:** *Esta a la derecha.* (It is on the right.)",
+      "tags": ["directions", "travel", "questions"]
+    },
+    {
+      "front": "**How do you call for help in an emergency in Spanish?**\n\n*Context: urgent situations.*",
+      "back": "### **¡Ayuda!** / **¡Socorro!**\n\n* *¡Ayuda!* = Help! Pronunciation: ah-YOO-dah.\n* *¡Socorro!* = Help! (stronger, desperate). Pronunciation: soh-KOR-roh.\n* **Call a doctor:** *¡Necesito un medico!* (I need a doctor!)\n* **Call the police:** *¡Llame a la policia!* (Call the police!)",
+      "tags": ["emergency", "travel", "safety"]
+    },
+    {
+      "front": "**How do you count from 1 to 10 in Spanish?**\n\n*Context: prices, quantities, exchanging money.*",
+      "back": "### **Numbers 1–10**\n\n* 1 *uno* (OO-noh) · 2 *dos* (dohs) · 3 *tres* (trehs)\n* 4 *cuatro* (KWAH-troh) · 5 *cinco* (SEEN-koh)\n* 6 *seis* (says) · 7 *siete* (see-EH-teh) · 8 *ocho* (OH-choh)\n* 9 *nueve* (noo-EH-veh) · 10 *diez* (dee-EHS)\n* **Example:** *Dos cafes, por favor.* (Two coffees, please.)",
+      "tags": ["numbers", "basics", "shopping"]
+    },
+    {
+      "front": "**What is the difference between *ser* and *estar* (both mean 'to be')?**\n\n*Context: a core grammar distinction.*",
+      "back": "### **Ser** (essence) vs **Estar** (state/location)\n\n* *Ser* — permanent or essential: identity, origin, time.\n  * *Soy de Mexico.* (I am from Mexico.)\n* *Estar* — temporary state or location.\n  * *Estoy cansado.* (I am tired.) · *El hotel esta alli.* (The hotel is there.)\n* **Mnemonic:** *ser* = DOCTOR (Description, Occupation, Characteristic, Time, Origin, Relationship); *estar* = PLACE (Position, Location, Action, Condition, Emotion).",
+      "tags": ["grammar", "verbs", "fundamentals"]
+    },
+    {
+      "front": "**How do you ask for the bill at a restaurant in Spanish?**\n\n*Context: finishing a meal.*",
+      "back": "### **La cuenta, por favor.**\n\n* **Breakdown:** *la cuenta* = the bill / the check.\n* **Pronunciation:** lah KWEHN-tah, por fah-VOR.\n* **Alternative:** *?Me trae la cuenta?* (Could you bring me the bill?)\n* **Cultural note:** In Spain it is common to ask aloud; tipping is small (round up the total).",
+      "tags": ["restaurant", "ordering", "politeness"]
+    },
+    {
+      "front": "**How do you ask 'How much does it cost?' in Spanish?**\n\n*Context: shopping and markets.*",
+      "back": "### **?Cuanto cuesta?** / **?Cuanto vale?**\n\n* *?Cuanto cuesta?* = How much does it cost? Pronunciation: KWAHN-toh KWEHS-tah.\n* For plural items: *?Cuanto cuestan?* (How much do they cost?)\n* **Example:** *?Cuanto cuesta este sombrero?* (How much does this hat cost?)\n* **Tip:** pair with the 1–10 numbers card for prices.",
+      "tags": ["shopping", "numbers", "questions"]
+    },
+    {
+      "front": "**How do you ask 'What time is it?' in Spanish?**\n\n*Context: schedules and meetings.*",
+      "back": "### **?Que hora es?**\n\n* **Breakdown:** *que hora* = what hour / what time.\n* **Pronunciation:** keh OH-rah ehs.\n* **Reply:** *Son las tres.* (It is three o'clock.) · *Es la una.* (It is one.)\n* **Note:** use *es la* only for one o'clock; use *son las* for all other hours.",
+      "tags": ["time", "questions", "basics"]
+    },
+    {
+      "front": "**How do you introduce yourself in Spanish?**\n\n*Context: meeting someone new.*",
+      "back": "### **Me llamo...** / **Mi nombre es...**\n\n* *Me llamo Ana.* = My name is Ana (literally: I call myself Ana). Pronunciation: meh YAH-moh.\n* *Mi nombre es Ana.* = My name is Ana (more formal).\n* **Follow up:** *Mucho gusto.* (Nice to meet you.)\n* **Ask back:** *?Y tu, como te llamas?* (And you, what is your name?)",
+      "tags": ["conversation", "greeting", "basics"]
+    },
+    {
+      "front": "**How do you use the verb *tener* (to have) in Spanish?**\n\n*Context: age, possession, needs.*",
+      "back": "### **Tener** — to have\n\n* **Present conjugation:** *tengo* (I have), *tienes* (you have), *tiene* (he/she/you-formal has), *tenemos* (we have).\n* **Age idiom:** *Tengo veinte anos.* = I am twenty years old (literally: I have twenty years).\n* **Obligation:** *Tengo que ir.* = I have to go.\n* **Hunger/thirst:** *Tengo sed.* (I am thirsty.) · *Tengo hambre.* (I am hungry.)",
+      "tags": ["verbs", "grammar", "fundamentals"]
+    },
+    {
+      "front": "**How do you say 'sorry' or 'excuse me' in Spanish?**\n\n*Context: apologies and passing by.*",
+      "back": "### **Lo siento** / **Perdon** / **Con permiso.**\n\n* *Lo siento* = I am sorry (sympathy or regret). Pronunciation: loh see-EHN-toh.\n* *Perdon* = Excuse me / pardon me (mild apology or to get attention).\n* *Con permiso* = Excuse me (literally 'with permission') — use when passing through or leaving.\n* **Example:** *¡Perdon! ?Donde esta el metro?* (Excuse me! Where is the subway?)",
+      "tags": ["politeness", "conversation", "basics"]
+    },
+    {
+      "front": "**How do you tell a taxi driver to go to your hotel in Spanish?**\n\n*Context: arrival and transport.*",
+      "back": "### **Al hotel... por favor.**\n\n* *Al hotel Plaza, por favor.* = To the Plaza hotel, please.\n* **Pronunciation:** ahl oh-TEHL PLAH-sah, por fah-VOR.\n* **Agree the fare first:** *?Cuanto cuesta hasta el centro?* (How much to downtown?)\n* **En route:** *Gire a la izquierda.* (Turn left.) · *Siga recto.* (Go straight.)",
+      "tags": ["travel", "directions", "transport"]
+    },
+    {
+      "front": "**How do you say 'goodbye' in Spanish?**\n\n*Context: leaving a conversation.*",
+      "back": "### **Adios** / **Hasta luego.**\n\n* *Adios* = goodbye (final). Pronunciation: ah-DYOHS.\n* *Hasta luego* = see you later. Pronunciation: AHS-tah LWEH-goh.\n* **Variations:** *Hasta manana* (see you tomorrow) · *Hasta pronto* (see you soon).\n* **Casual:** *Chao* (bye, common in Latin America).",
+      "tags": ["greeting", "farewell", "basics"]
+    }
   ]
 }

@@ -1,14 +1,89 @@
 {
   "deck": {
     "name": "CLI Commands",
-    "description": "Common shell commands.",
+    "description": "Essential Linux and Bash command-line workflows with flag breakdowns.",
     "color": "pastel-amber"
   },
   "cards": [
     {
-      "front": "How to find files by name recursively?",
-      "back": "`find . -name 'needle.txt'`",
-      "tags": ["find"]
+      "front": "**How do you search for the word `TODO` across all files in the current directory recursively?**",
+      "back": "### **`grep -rnw . -e 'TODO'`** or **`ripgrep` (`rg 'TODO'`)**\n\n* **Flags breakdown:**\n  * `-r` / `-R`: recursive search\n  * `-n`: show line numbers\n  * `-w`: match whole words only\n* **Case-insensitive:** add `-i` (e.g. `grep -rniw . -e 'todo'`).\n* **Faster:** `rg 'TODO'` is recursive and respects `.gitignore` by default.",
+      "tags": ["search", "grep", "bash"]
+    },
+    {
+      "front": "**How do you find files by name recursively?**",
+      "back": "### **`find . -name 'needle.txt'`**\n\n* `.` — start in the current directory (recursively).\n* `-name` — case-sensitive match on the file name; use `-iname` for case-insensitive.\n* **By extension:** `find . -name '*.log'`\n* **Faster alternative:** `fd needle` (ripgret's sibling; ignores `.gitignore` by default).",
+      "tags": ["search", "find", "bash"]
+    },
+    {
+      "front": "**What do the most useful `ls` flags do?**",
+      "back": "### **`ls -lah`**\n\n* `-l` — long listing (permissions, owner, size, date).\n* `-a` — show hidden files (those starting with `.`).\n* `-h` — human-readable sizes (e.g. `4.0K` instead of `4096`).\n* **Sort by size:** `ls -lhS`; **by time:** `ls -lht`.\n* **One-line tip:** `ls -lah` is the everyday 'show me everything readable' combo.",
+      "tags": ["files", "ls", "bash"]
+    },
+    {
+      "front": "**How do you navigate directories and show where you are?**",
+      "back": "### **`cd`** and **`pwd`**\n\n* `cd path` — change into `path`; `cd ..` — up one level; `cd ~` (or just `cd`) — home.\n* `cd -` — jump back to the **previous** directory.\n* `pwd` — print the current working directory (absolute path).\n* **Tip:** `pushd dir` / `popd` keep a stack of directories for scripted navigation.",
+      "tags": ["navigation", "cd", "bash"]
+    },
+    {
+      "front": "**How do file permission symbols like `rwxr-xr-x` map to `chmod`?**",
+      "back": "### **Symbolic permissions with `chmod`**\n\n* Three triplets: **user / group / others**, each `r` (read) `w` (write) `x` (execute).\n* `chmod u+x file` — add execute for the user.\n* `chmod g-w file` — remove write for the group.\n* `chmod o=r file` — set others to read-only.\n* **Full example:** `chmod u=rwx,g=rx,o=rx file` yields `rwxr-xr-x`.",
+      "tags": ["permissions", "chmod", "linux"]
+    },
+    {
+      "front": "**How do you set permissions with a numeric mode like `755`?**",
+      "back": "### **Numeric `chmod`**\n\n* Each digit = user / group / others; `r=4`, `w=2`, `x=1` (sum them).\n* `7` = 4+2+1 = `rwx`; `5` = 4+1 = `r-x`; `0` = no access.\n* `chmod 755 script.sh` -> `rwxr-xr-x` (owner full, others read+execute).\n* `chmod 644 file` -> `rw-r--r--` (typical for regular files).\n* **Recursively:** `chmod -R 755 dir/`.",
+      "tags": ["permissions", "chmod", "linux"]
+    },
+    {
+      "front": "**How do pipes (`|`) and redirects (`>`, `>>`) work?**",
+      "back": "### **Pipes and redirection**\n\n* `|` sends one command's **stdout** to the next command's **stdin**.\n* `>` writes stdout to a file (overwriting); `>>` appends.\n* `2>` redirects **stderr**; `&>` redirects both stdout and stderr.\n```bash\nls -l | grep '.md' > md-files.txt\ncmd 2> errors.log &> all.log\n```\n* **Read input:** `cmd < input.txt` feeds a file into stdin.",
+      "tags": ["pipes", "redirect", "bash"]
+    },
+    {
+      "front": "**How do you inspect and kill running processes?**",
+      "back": "### **`ps`, `kill`, and friends**\n\n* `ps aux` — list all processes (user, pid, cpu, command).\n* `kill <pid>` — send SIGTERM (graceful); `kill -9 <pid>` — SIGKILL (force).\n* `killall node` — kill by **name**.\n* **Live view:** `top` or `htop` for an interactive, updating process table.",
+      "tags": ["processes", "kill", "linux"]
+    },
+    {
+      "front": "**How do you check disk and directory space usage?**",
+      "back": "### **`du` and `df`**\n\n* `df -h` — free space per mounted filesystem (human-readable).\n* `du -sh dir` — total size of `dir` (summarized, human-readable).\n* `du -sh * | sort -h` — sizes of all items here, smallest to largest.\n* **Tip:** `ncdu` is an interactive `du` that makes finding big files easy.",
+      "tags": ["disk", "du", "linux"]
+    },
+    {
+      "front": "**How do you connect to a remote machine over SSH?**",
+      "back": "### **`ssh` basics**\n\n* `ssh user@host` — log in to `host` as `user`.\n* `ssh -p 2222 user@host` — use a non-default port.\n* `ssh -i ~/.ssh/id_ed25519 user@host` — use a specific private key.\n* **Copy files:** `scp file.txt user@host:/path/` (or `rsync -avz src/ user@host:dest/`).",
+      "tags": ["ssh", "network", "remote"]
+    },
+    {
+      "front": "**How do you create and extract a `tar` archive?**",
+      "back": "### **`tar` create / extract**\n\n* **Create gzip:** `tar -czvf archive.tar.gz dir/`\n* **Extract gzip:** `tar -xzvf archive.tar.gz`\n* **Flags:** `c` create, `x` extract, `z` gzip, `v` verbose, `f` file name.\n* **List without extracting:** `tar -tzvf archive.tar.gz`.",
+      "tags": ["archive", "tar", "bash"]
+    },
+    {
+      "front": "**How do you make an HTTP request from the command line?**",
+      "back": "### **`curl` basics**\n\n* `curl https://api.example.com` — GET and print the body.\n* `curl -X POST -d 'a=1&b=2' URL` — POST form data.\n* `curl -H 'Content-Type: application/json' -d '{\"x\":1}' URL` — POST JSON.\n* **Inspect headers only:** `curl -I URL`. **Follow redirects:** `curl -L URL`.",
+      "tags": ["curl", "http", "network"]
+    },
+    {
+      "front": "**How do you replace text in a file with `sed`?**",
+      "back": "### **`sed` substitution**\n\n* `sed 's/foo/bar/g' file.txt` — print with every `foo` replaced by `bar`.\n* `sed -i 's/foo/bar/g' file.txt` — edit the file **in place**.\n* The trailing `g` replaces **all** matches per line; without it only the first.\n* **Delimiters:** use a different char to avoid escaping slashes: `sed 's#/usr/bin#/opt/bin#g' file`.",
+      "tags": ["sed", "text", "bash"]
+    },
+    {
+      "front": "**How do you print a specific column from a file with `awk`?**",
+      "back": "### **`awk` column printing**\n\n* `awk '{print $2}' file.txt` — print the 2nd whitespace-delimited field of each line.\n* `awk -F',' '{print $1}' file.csv` — use `,` as the field separator.\n* `awk '{sum += $1} END {print sum}' nums.txt` — sum the first column.\n* **Tip:** `$0` is the whole line; `NR` is the line number; `NF` is the field count.",
+      "tags": ["awk", "text", "bash"]
+    },
+    {
+      "front": "**How do you set and export an environment variable in Bash?**",
+      "back": "### **`export` and env vars**\n\n* `export VAR=value` — set `VAR` in the current shell **and** child processes.\n* `VAR=value cmd` — set `VAR` for **one** command only.\n* `printenv VAR` / `echo $VAR` — read it back; `env` lists all.\n* **Persist:** add `export VAR=value` to `~/.bashrc` or `~/.zshrc`.",
+      "tags": ["environment", "export", "bash"]
+    },
+    {
+      "front": "**How do you reuse recent commands with Bash history?**",
+      "back": "### **History and bang expansions**\n\n* `history` — list recent commands by number.\n* `!!` — re-run the previous command (e.g. `sudo !!`).\n* `!n` — re-run command number `n`; `!git` — re-run the last command starting with `git`.\n* **Search:** `Ctrl+R` then type to fuzzy-search history backward.\n* **Tip:** `history -c` clears the current session's history list.",
+      "tags": ["history", "bash", "productivity"]
     }
   ]
 }

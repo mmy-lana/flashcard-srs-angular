@@ -1,11 +1,89 @@
 {
   "deck": {
     "name": "World Capitals",
-    "description": "Country to capital mapping.",
+    "description": "Country-to-capital mapping with continent, currency, and trivia.",
     "color": "pastel-mint"
   },
   "cards": [
-    { "front": "Japan", "back": "Tokyo", "tags": ["asia"] },
-    { "front": "Canada", "back": "Ottawa", "tags": ["americas"] }
+    {
+      "front": "**What is the capital of Australia?**\n\n*Hint: It is NOT Sydney or Melbourne.*",
+      "back": "### **Canberra**\n\n* **Continent:** Oceania\n* **Currency:** Australian Dollar (AUD)\n* **Trivia:** Chosen as a compromise between rival cities Sydney and Melbourne in 1908; a purpose-built capital.\n* **Population:** ~400,000 — far smaller than Sydney or Melbourne.",
+      "tags": ["oceania", "capitals", "geography"]
+    },
+    {
+      "front": "**What is the capital of Japan?**\n\n*Hint: It was once called Edo.*",
+      "back": "### **Tokyo**\n\n* **Continent:** Asia\n* **Currency:** Japanese Yen (JPY)\n* **Trivia:** The world's largest metropolitan area by population (~37 million).\n* **Name:** Renamed from Edo to Tokyo ('Eastern Capital') in 1868.",
+      "tags": ["asia", "capitals", "geography"]
+    },
+    {
+      "front": "**What is the capital of Canada?**\n\n*Hint: It is NOT Toronto.*",
+      "back": "### **Ottawa**\n\n* **Continent:** Americas (North)\n* **Currency:** Canadian Dollar (CAD)\n* **Trivia:** Chosen by Queen Victoria in 1857 as a compromise between Toronto and Montreal.\n* **Language:** Officially bilingual (English and French).",
+      "tags": ["americas", "capitals", "geography"]
+    },
+    {
+      "front": "**What is the capital of Brazil?**\n\n*Hint: It is NOT Rio de Janeiro or Sao Paulo.*",
+      "back": "### **Brasilia**\n\n* **Continent:** South America\n* **Currency:** Brazilian Real (BRL)\n* **Trivia:** A planned city inaugurated in 1960, shaped like an airplane when viewed from above.\n* **Architect:** Designed largely by Oscar Niemeyer.",
+      "tags": ["americas", "capitals", "geography"]
+    },
+    {
+      "front": "**What is the capital of the United States?**\n\n*Hint: It is NOT New York City.*",
+      "back": "### **Washington, D.C.**\n\n* **Continent:** Americas (North)\n* **Currency:** United States Dollar (USD)\n* **Trivia:** The 'D.C.' stands for the District of Columbia, a federal district — not a state.\n* **Named after:** George Washington and Christopher Columbus.",
+      "tags": ["americas", "capitals", "geography"]
+    },
+    {
+      "front": "**What is the capital of Egypt?**\n\n*Hint: It sits on the Nile river.*",
+      "back": "### **Cairo**\n\n* **Continent:** Africa\n* **Currency:** Egyptian Pound (EGP)\n* **Trivia:** One of the largest cities in Africa and the Arab world (~21 million metro).\n* **Nickname:** *Masr* in Egyptian Arabic — the same word used for all of Egypt.",
+      "tags": ["africa", "capitals", "geography"]
+    },
+    {
+      "front": "**What is the capital of Kenya?**\n\n*Hint: Its name comes from a Maasai phrase for 'cool waters.'*",
+      "back": "### **Nairobi**\n\n* **Continent:** Africa\n* **Currency:** Kenyan Shilling (KES)\n* **Trivia:** Founded as a rail depot in 1899; the only capital city bordering a national park (Nairobi National Park).\n* **Name:** From the Maasai *Enkare Nairobi* ('cool waters').",
+      "tags": ["africa", "capitals", "geography"]
+    },
+    {
+      "front": "**What is the capital of South Africa?**\n\n*Hint: It actually has THREE capitals.*",
+      "back": "### **Pretoria** (executive), **Cape Town** (legislative), **Bloemfontein** (judicial)\n\n* **Continent:** Africa\n* **Currency:** South African Rand (ZAR)\n* **Trivia:** The only country with three capital cities, one per branch of government.\n* **Largest city:** Johannesburg (not a capital).",
+      "tags": ["africa", "capitals", "geography"]
+    },
+    {
+      "front": "**What is the capital of India?**\n\n*Hint: It is a territory within a larger metro area.*",
+      "back": "### **New Delhi**\n\n* **Continent:** Asia\n* **Currency:** Indian Rupee (INR)\n* **Trivia:** A district within the larger city of Delhi; built by the British and inaugurated in 1931.\n* **Note:** 'Delhi' is the region; 'New Delhi' is the capital district.",
+      "tags": ["asia", "capitals", "geography"]
+    },
+    {
+      "front": "**What is the capital of China?**\n\n*Hint: Its name means 'Northern Capital.'*",
+      "back": "### **Beijing**\n\n* **Continent:** Asia\n* **Currency:** Chinese Yuan (CNY / RMB)\n* **Trivia:** 'Beijing' means 'Northern Capital'; the southern counterpart was Nanjing ('Southern Capital').\n* **Landmark:** Home to the Forbidden City and the Great Wall's Badaling section.",
+      "tags": ["asia", "capitals", "geography"]
+    },
+    {
+      "front": "**What is the capital of Russia?**\n\n*Hint: It is NOT Saint Petersburg.*",
+      "back": "### **Moscow**\n\n* **Continent:** Europe (mostly)\n* **Currency:** Russian Ruble (RUB)\n* **Trivia:** The most populous city entirely within Europe (~13 million).\n* **Landmark:** Red Square and the Kremlin sit at its heart.",
+      "tags": ["europe", "capitals", "geography"]
+    },
+    {
+      "front": "**What is the capital of France?**\n\n*Hint: The 'City of Light.'*",
+      "back": "### **Paris**\n\n* **Continent:** Europe\n* **Currency:** Euro (EUR)\n* **Trivia:** Known as *La Ville Lumiere* ('The City of Light') for its early adoption of street lighting.\n* **Landmark:** The Eiffel Tower was built for the 1889 World's Fair.",
+      "tags": ["europe", "capitals", "geography"]
+    },
+    {
+      "front": "**What is the capital of the United Kingdom?**\n\n*Hint: It lies on the River Thames.*",
+      "back": "### **London**\n\n* **Continent:** Europe\n* **Currency:** Pound Sterling (GBP)\n* **Trivia:** Founded by the Romans as *Londinium* around 43 CE.\n* **Landmark:** Home to the Houses of Parliament and Big Ben.",
+      "tags": ["europe", "capitals", "geography"]
+    },
+    {
+      "front": "**What is the capital of Argentina?**\n\n*Hint: Its residents are called *portenos* ('people of the port').*",
+      "back": "### **Buenos Aires**\n\n* **Continent:** South America\n* **Currency:** Argentine Peso (ARS)\n* **Trivia:** 'Buenos Aires' means 'fair winds'; an autonomous city, not part of any province.\n* **Culture:** The birthplace of the tango.",
+      "tags": ["americas", "capitals", "geography"]
+    },
+    {
+      "front": "**What is the capital of Norway?**\n\n*Hint: It hosts the annual Nobel Peace Prize ceremony.*",
+      "back": "### **Oslo**\n\n* **Continent:** Europe\n* **Currency:** Norwegian Krone (NOK)\n* **Trivia:** Founded around 1040 as a Viking settlement; renamed Christiania (then Kristiania) before reverting to Oslo in 1925.\n* **Landmark:** The Nobel Peace Prize is awarded here each December.",
+      "tags": ["europe", "capitals", "geography"]
+    },
+    {
+      "front": "**What is the capital of New Zealand?**\n\n*Hint: It is NOT Auckland.*",
+      "back": "### **Wellington**\n\n* **Continent:** Oceania\n* **Currency:** New Zealand Dollar (NZD)\n* **Trivia:** The southernmost capital city of an independent state.\n* **Note:** Auckland is the largest city, but Wellington has been the capital since 1865.",
+      "tags": ["oceania", "capitals", "geography"]
+    }
   ]
 }
