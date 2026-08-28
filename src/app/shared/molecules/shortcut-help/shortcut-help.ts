@@ -12,6 +12,7 @@ const SHORTCUTS: ShortcutRow[] = [
   { keys: ['2'], label: 'Rate Hard' },
   { keys: ['3'], label: 'Rate Good' },
   { keys: ['4'], label: 'Rate Easy' },
+  { keys: ['Z'], label: 'Undo the last rating' },
   { keys: ['N'], label: 'Skip to the next card' },
   { keys: ['Esc'], label: 'Exit the session or close a dialog' },
   { keys: ['/'], label: 'Focus the search box' },

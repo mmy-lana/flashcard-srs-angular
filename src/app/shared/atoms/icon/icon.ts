@@ -30,7 +30,8 @@ export type IconName =
   | 'alert'
   | 'tag'
   | 'eye'
-  | 'clock';
+  | 'clock'
+  | 'undo';
 
 /**
  * Inline SVG icon map (24x24 stroke style). The inner markup is a static,
@@ -74,6 +75,7 @@ const ICON_MARKUP: Record<IconName, string> = {
   tag: '<path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/>',
   eye: '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>',
   clock: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+  undo: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
 };
 
 @Component({

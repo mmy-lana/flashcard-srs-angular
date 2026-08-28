@@ -160,4 +160,74 @@ describe('SessionStore', () => {
     store.rate('good', TODAY);
     expect(store.state().reviews).toHaveLength(0);
   });
+
+  it('undo restores SRS and re-queues the card after "good"', () => {
+    const store = TestBed.inject(SessionStore);
+    cardStore.hydrate([makeCard('a'), makeCard('b')]);
+    store.start(null, TODAY);
+    store.rate('good', TODAY);
+    expect(store.state().currentId).toBe('b');
+    expect(store.undo()).toBe(true);
+    expect(store.state().currentId).toBe('a');
+    expect(store.state().queue).toEqual(['b']);
+    expect(store.state().reviews).toHaveLength(0);
+    expect(store.state().status).toBe('active');
+    const restored = cardStore.cards().find((c) => c.id === 'a')!;
+    expect(restored.srs.reps).toBe(0);
+    expect(restored.srs.state).toBe('new');
+  });
+
+  it('undo after "again" restores the queue without the re-queued duplicate', () => {
+    const store = TestBed.inject(SessionStore);
+    cardStore.hydrate([makeCard('a'), makeCard('b')]);
+    store.start(null, TODAY);
+    store.rate('again', TODAY);
+    expect(store.state().currentId).toBe('b');
+    expect(store.state().queue).toEqual(['a']);
+    expect(store.undo()).toBe(true);
+    expect(store.state().currentId).toBe('a');
+    expect(store.state().queue).toEqual(['b']);
+    expect(store.state().reviews).toHaveLength(0);
+    expect(store.state().status).toBe('active');
+  });
+
+  it('undo from "done" returns to active with the card restored', () => {
+    const store = TestBed.inject(SessionStore);
+    cardStore.hydrate([makeCard('a')]);
+    store.start(null, TODAY);
+    store.rate('good', TODAY);
+    expect(store.state().status).toBe('done');
+    expect(store.state().currentId).toBeNull();
+    expect(store.undo()).toBe(true);
+    expect(store.state().status).toBe('active');
+    expect(store.state().currentId).toBe('a');
+    expect(store.state().reviews).toHaveLength(0);
+    expect(cardStore.cards().find((c) => c.id === 'a')!.srs.reps).toBe(0);
+  });
+
+  it('undo returns false when there is nothing to undo, and after finish or abort', () => {
+    const store = TestBed.inject(SessionStore);
+    cardStore.hydrate([makeCard('a'), makeCard('b')]);
+    store.start(null, TODAY);
+    expect(store.undo()).toBe(false);
+    store.rate('good', TODAY);
+    store.finish();
+    expect(store.state().status).toBe('idle');
+    expect(store.undo()).toBe(false);
+    store.start(null, TODAY);
+    store.rate('good', TODAY);
+    store.abort();
+    expect(store.undo()).toBe(false);
+  });
+
+  it('canUndo is reactive to rate and undo', () => {
+    const store = TestBed.inject(SessionStore);
+    cardStore.hydrate([makeCard('a'), makeCard('b')]);
+    store.start(null, TODAY);
+    expect(store.canUndo()).toBe(false);
+    store.rate('good', TODAY);
+    expect(store.canUndo()).toBe(true);
+    store.undo();
+    expect(store.canUndo()).toBe(false);
+  });
 });

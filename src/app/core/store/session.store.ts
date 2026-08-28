@@ -1,6 +1,7 @@
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
+import type { Card } from '../models/card.model';
 import type { SessionLog, SessionReview } from '../models/session.model';
-import type { Grade } from '../models/srs.model';
+import type { Grade, SrsState } from '../models/srs.model';
 import { buildDueQueue } from '../srs/due-queue';
 import { LocalStorageService } from '../storage/storage.service';
 import { STORAGE_KEYS } from '../storage/storage.keys';
@@ -20,6 +21,12 @@ export interface SessionState {
   cardsDue: number; // initial due-queue size for this session
 }
 
+export interface UndoEntry {
+  card: Card;
+  previousSrs: SrsState;
+  previousQueue: string[];
+}
+
 export const INITIAL_SESSION_STATE: SessionState = {
   status: 'idle',
   deckId: null,
@@ -35,6 +42,9 @@ export const INITIAL_SESSION_STATE: SessionState = {
 export class SessionStore {
   private readonly _state = signal<SessionState>(INITIAL_SESSION_STATE);
   readonly state = this._state.asReadonly();
+
+  private readonly _history = signal<UndoEntry[]>([]);
+  readonly canUndo = computed(() => this._history().length > 0);
 
   private readonly _sessions = signal<SessionLog[]>([]);
   readonly sessions = this._sessions.asReadonly();
@@ -73,6 +83,7 @@ export class SessionStore {
 
   /** Builds the due queue and begins an active session. */
   start(deckId: string | null, today: Date): void {
+    this._history.set([]);
     const cards = deckId === null ? this.cardStore.cards() : this.cardStore.getCardsByDeck(deckId);
     const queue = buildDueQueue(cards, today, {
       newPerDay: this.settingsStore.settings().newPerDay,
@@ -109,6 +120,10 @@ export class SessionStore {
       return;
     }
 
+    this._history.update((h) => [
+      ...h,
+      { card, previousSrs: { ...card.srs }, previousQueue: state.queue },
+    ]);
     this.cardStore.applyReview(card, grade, today);
     const review: SessionReview = { cardId: card.id, grade, ts: new Date().toISOString() };
 
@@ -140,8 +155,29 @@ export class SessionStore {
     });
   }
 
+  /** Reverts the last rating: restores SRS, queue, current card, drops the last review. */
+  undo(): boolean {
+    const state = this._state();
+    if (state.status === 'idle') return false;
+    const history = this._history();
+    if (history.length === 0) return false;
+    const entry = history[history.length - 1];
+    this._history.set(history.slice(0, -1));
+    this.cardStore.restoreSrs(entry.card.id, entry.previousSrs);
+    this._state.set({
+      ...state,
+      queue: entry.previousQueue,
+      currentId: entry.card.id,
+      revealed: false,
+      reviews: state.reviews.slice(0, -1),
+      status: 'active',
+    });
+    return true;
+  }
+
   /** Persists the session log and updates the streak; returns the log. */
   finish(): SessionLog {
+    this._history.set([]);
     const state = this._state();
     const log: SessionLog = {
       id: createId(),
@@ -160,6 +196,7 @@ export class SessionStore {
 
   /** Discards the in-flight session without persisting it. */
   abort(): void {
+    this._history.set([]);
     this._state.set({ ...INITIAL_SESSION_STATE });
   }
 }

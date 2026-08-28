@@ -1,4 +1,4 @@
-import { Component, HostListener, effect, inject, signal } from '@angular/core';
+import { Component, HostListener, computed, effect, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Button } from '../../shared/atoms/button/button';
 import { IconButton } from '../../shared/atoms/icon-button/icon-button';
@@ -39,9 +39,13 @@ const GRADE_BY_KEY: Record<string, Grade> = {
     EmptyState,
   ],
   template: `
-    @if (lastLog(); as log) {
+    @if (sessionStore.state().status === 'done') {
       <div class="bg-surface flex min-h-dvh items-center justify-center p-4">
-        <app-session-summary [log]="log" (studyAgain)="startSession()" (backToDeck)="goBack()" />
+        <app-session-summary
+          [log]="pendingLog()"
+          (studyAgain)="startSession()"
+          (backToDeck)="goBack()"
+        />
       </div>
     } @else if (sessionStore.state().status === 'active') {
       <div class="bg-surface flex min-h-dvh flex-col">
@@ -56,6 +60,12 @@ const GRADE_BY_KEY: Record<string, Grade> = {
               />
             </div>
             <span class="text-fg-muted text-xs tabular-nums">{{ progressPercent() }}%</span>
+            <app-icon-button
+              icon="undo"
+              label="Undo last rating"
+              [disabled]="!sessionStore.canUndo()"
+              (clicked)="undo()"
+            />
             <app-icon-button
               icon="help"
               label="Keyboard shortcuts"
@@ -126,7 +136,6 @@ export class StudySessionPage {
   private readonly router = inject(Router);
 
   protected readonly deckId = signal<string | null>(null);
-  protected readonly lastLog = signal<SessionLog | null>(null);
   protected readonly exitConfirm = signal(false);
   protected readonly helpOpen = signal(false);
   protected readonly goodFocus = signal(0);
@@ -135,6 +144,19 @@ export class StudySessionPage {
   protected readonly progressLabel = () =>
     `${Math.round(this.sessionStore.progress() * 100)}% complete`;
   protected readonly progressPercent = () => Math.round(this.sessionStore.progress() * 100);
+
+  protected readonly pendingLog = computed<SessionLog>(() => {
+    const state = this.sessionStore.state();
+    return {
+      id: 'pending',
+      deckId: state.deckId,
+      startedAt: state.startedAt ?? new Date().toISOString(),
+      endedAt: new Date().toISOString(),
+      reviews: [...state.reviews],
+      cardsDue: state.cardsDue,
+      cardsDone: state.reviews.length,
+    };
+  });
 
   constructor() {
     this.route.paramMap.subscribe((params) => {
@@ -158,7 +180,7 @@ export class StudySessionPage {
   }
 
   protected startSession(): void {
-    this.lastLog.set(null);
+    if (this.sessionStore.state().status === 'done') this.sessionStore.finish();
     this.sessionStore.start(this.deckId(), new Date());
     if (this.sessionStore.state().status === 'active') {
       // Focus the flashcard when the session begins.
@@ -174,20 +196,18 @@ export class StudySessionPage {
 
   protected rate(grade: Grade): void {
     this.sessionStore.rate(grade, new Date());
-    if (this.sessionStore.state().status === 'done') {
-      this.finalizeSession();
-    }
   }
 
   protected skip(): void {
     this.sessionStore.next();
-    if (this.sessionStore.state().status === 'done') {
-      this.finalizeSession();
-    }
   }
 
-  private finalizeSession(): void {
-    this.lastLog.set(this.sessionStore.finish());
+  protected undo(): void {
+    if (this.sessionStore.undo()) {
+      requestAnimationFrame(() => {
+        (document.querySelector('app-study-flashcard .flip-card') as HTMLElement | null)?.focus();
+      });
+    }
   }
 
   protected requestExit(): void {
@@ -203,6 +223,7 @@ export class StudySessionPage {
   }
 
   protected goBack(): void {
+    if (this.sessionStore.state().status === 'done') this.sessionStore.finish();
     const deckId = this.deckId();
     if (deckId) {
       this.router.navigate([`/decks/${deckId}`]);
@@ -230,6 +251,12 @@ export class StudySessionPage {
       return;
     }
     if (inInput) {
+      return;
+    }
+
+    if ((event.key === 'z' || event.key === 'Z') && (status === 'active' || status === 'done')) {
+      if (event.ctrlKey || event.metaKey) event.preventDefault();
+      this.undo();
       return;
     }
 
