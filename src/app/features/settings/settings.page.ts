@@ -9,6 +9,8 @@ import { ShortcutHelp } from '../../shared/molecules/shortcut-help/shortcut-help
 import { CardStore } from '../../core/store/card.store';
 import { DeckStore } from '../../core/store/deck.store';
 import { SettingsStore } from '../../core/store/settings.store';
+import { BootstrapService } from '../../core/store/bootstrap.service';
+import { LocalStorageService } from '../../core/storage/storage.service';
 import type { ThemePreference } from '../../core/models/settings.model';
 import type { SrsAlgo } from '../../core/models/srs.model';
 import { downloadCsvExport } from '../../core/export-import/csv.exporter';
@@ -144,6 +146,23 @@ interface ImportOutcome {
             <app-divider class="my-4" />
 
             <div>
+              <span class="text-fg mb-1.5 block text-sm font-medium">Starter decks</span>
+              <p class="text-fg-muted mb-3 text-sm">
+                Clear all your decks, cards, sessions, and settings, then reload the four built-in
+                starter decks. This cannot be undone.
+              </p>
+              <app-button
+                variant="danger"
+                leadingIcon="trash"
+                (clicked)="resetAndLoadStarterDecks()"
+              >
+                Reset &amp; Load Starter Decks
+              </app-button>
+            </div>
+
+            <app-divider class="my-4" />
+
+            <div>
               <span class="text-fg mb-1.5 block text-sm font-medium">Import data</span>
               <label class="sr-only" for="import-file">Choose a file to import</label>
               <input
@@ -247,6 +266,8 @@ export class SettingsPage {
   readonly settingsStore = inject(SettingsStore);
   private readonly deckStore = inject(DeckStore);
   private readonly cardStore = inject(CardStore);
+  private readonly storage = inject(LocalStorageService);
+  private readonly bootstrap = inject(BootstrapService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
@@ -339,6 +360,15 @@ export class SettingsPage {
   protected exportCsv(): void {
     downloadCsvExport(this.deckStore.decks(), this.cardStore.cards());
     this.reportOutcome('CSV backup downloaded.', false);
+  }
+
+  protected resetAndLoadStarterDecks(): void {
+    this.storage.clear();
+    this.bootstrap.initialize();
+    this.reportOutcome(
+      `Reset complete. Loaded ${this.deckStore.decks().length} starter deck(s) and ${this.cardStore.cards().length} card(s).`,
+      false,
+    );
   }
 
   protected onFileSelected(event: Event): void {

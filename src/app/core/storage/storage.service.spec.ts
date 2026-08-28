@@ -45,4 +45,18 @@ describe('LocalStorageService', () => {
     expect(snapshot[STORAGE_KEYS.settings]).toEqual({ theme: 'dark' });
     expect(snapshot[STORAGE_KEYS.cards]).toBeNull();
   });
+
+  it('clears all app-managed keys but leaves unrelated keys untouched', () => {
+    service.set(STORAGE_KEYS.decks, [{ id: 'd1' }]);
+    service.set(STORAGE_KEYS.cards, [{ id: 'c1' }]);
+    service.set(STORAGE_KEYS.seeded, true);
+    window.localStorage.setItem('someone-else-key', 'keep-me');
+
+    service.clear();
+
+    for (const key of Object.values(STORAGE_KEYS)) {
+      expect(service.has(key)).toBe(false);
+    }
+    expect(window.localStorage.getItem('someone-else-key')).toBe('keep-me');
+  });
 });

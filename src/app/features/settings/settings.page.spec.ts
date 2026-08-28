@@ -48,4 +48,24 @@ describe('SettingsPage data tools', () => {
     await user.click(screen.getByRole('tab', { name: 'Data & tools' }));
     expect(router.url).toContain('tab=data');
   });
+
+  it('resets storage and reloads the four starter decks with seeded flag set', async () => {
+    const user = userEvent.setup();
+    await render(SettingsPage);
+
+    const deckStore = TestBed.inject(DeckStore);
+    const cardStore = TestBed.inject(CardStore);
+    // Pre-populate with user data to prove it is wiped.
+    deckStore.add({ name: 'My Deck', description: '', color: 'pastel-lavender', tags: [] });
+    cardStore.add({ deckId: deckStore.decks()[0].id, front: 'q', back: 'a', tags: [] });
+    await TestBed.flushEffects();
+
+    await user.click(screen.getByRole('tab', { name: 'Data & tools' }));
+    await user.click(screen.getByRole('button', { name: /Reset & Load Starter Decks/ }));
+
+    expect(deckStore.decks()).toHaveLength(4);
+    expect(cardStore.cards()).toHaveLength(64);
+    expect(window.localStorage.getItem('flashcard-srs.seeded')).not.toBeNull();
+    expect(screen.getByRole('status').textContent).toContain('Reset complete');
+  });
 });

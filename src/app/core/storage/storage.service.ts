@@ -7,6 +7,7 @@ export interface StorageService {
   remove(key: string): void;
   has(key: string): boolean;
   exportAll(): Record<string, unknown>; // snapshot for backup
+  clear(): void; // remove every app-managed key (scoped, not localStorage.clear())
 }
 
 function isLocalStorageAvailable(): boolean {
@@ -67,5 +68,14 @@ export class LocalStorageService implements StorageService {
       snapshot[key] = this.get<unknown>(key, null);
     }
     return snapshot;
+  }
+
+  clear(): void {
+    if (!this.storage) {
+      return;
+    }
+    for (const key of Object.values(STORAGE_KEYS)) {
+      this.storage.removeItem(key);
+    }
   }
 }
