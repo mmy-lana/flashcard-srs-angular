@@ -8,6 +8,20 @@ import { DefaultLayoutTemplate } from './templates/default-layout.template';
  */
 export const routes: Routes = [
   { path: '', redirectTo: '/dashboard', pathMatch: 'full' },
+
+  // Standalone, layout-less study routes MUST precede the '' parent so the
+  // parent's (now root-level) wildcard cannot trap them.
+  {
+    path: 'decks/:id/study',
+    loadComponent: () =>
+      import('./features/study/study-session.page').then((m) => m.StudySessionPage),
+  },
+  {
+    path: 'study',
+    loadComponent: () =>
+      import('./features/study/study-session.page').then((m) => m.StudySessionPage),
+  },
+
   {
     path: '',
     component: DefaultLayoutTemplate,
@@ -45,17 +59,10 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/not-found/not-found.page').then((m) => m.NotFoundPage),
       },
-      { path: '**', redirectTo: '/not-found' },
+      // NOTE: no '**' child here — hoisted to root level below.
     ],
   },
-  {
-    path: 'decks/:id/study',
-    loadComponent: () =>
-      import('./features/study/study-session.page').then((m) => m.StudySessionPage),
-  },
-  {
-    path: 'study',
-    loadComponent: () =>
-      import('./features/study/study-session.page').then((m) => m.StudySessionPage),
-  },
+
+  // Root-level catch-all, declared LAST so every explicit route wins first.
+  { path: '**', redirectTo: '/not-found' },
 ];
