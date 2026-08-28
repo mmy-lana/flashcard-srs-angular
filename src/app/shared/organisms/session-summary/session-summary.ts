@@ -20,7 +20,11 @@ import { Surface } from '../../atoms/surface/surface';
       </div>
 
       <div class="mt-5 flex flex-col gap-2 sm:flex-row">
-        <app-button leadingIcon="play" class="flex-1" (clicked)="studyAgain.emit()"
+        <app-button
+          id="summary-study-again"
+          leadingIcon="play"
+          class="flex-1"
+          (clicked)="studyAgain.emit()"
           >Study again</app-button
         >
         <app-button

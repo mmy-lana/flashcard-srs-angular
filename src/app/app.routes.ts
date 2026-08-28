@@ -48,4 +48,14 @@ export const routes: Routes = [
       { path: '**', redirectTo: '/not-found' },
     ],
   },
+  {
+    path: 'decks/:id/study',
+    loadComponent: () =>
+      import('./features/study/study-session.page').then((m) => m.StudySessionPage),
+  },
+  {
+    path: 'study',
+    loadComponent: () =>
+      import('./features/study/study-session.page').then((m) => m.StudySessionPage),
+  },
 ];

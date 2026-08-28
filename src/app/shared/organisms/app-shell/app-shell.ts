@@ -1,6 +1,7 @@
-import { Component, signal } from '@angular/core';
+import { Component, HostListener, inject, signal } from '@angular/core';
 import { Drawer } from '../../atoms/drawer/drawer';
 import { ShortcutHelp } from '../../molecules/shortcut-help/shortcut-help';
+import { SettingsStore } from '../../../core/store/settings.store';
 import { SidebarNav } from '../sidebar-nav/sidebar-nav';
 import { TopBar } from '../top-bar/top-bar';
 
@@ -32,6 +33,33 @@ import { TopBar } from '../top-bar/top-bar';
   `,
 })
 export class AppShell {
+  private readonly settingsStore = inject(SettingsStore);
   protected readonly navOpen = signal(false);
   protected readonly helpOpen = signal(false);
+
+  @HostListener('document:keydown', ['$event'])
+  onDocumentKeydown(event: KeyboardEvent): void {
+    if (!this.settingsStore.settings().keyboardShortcuts) {
+      return;
+    }
+    const target = event.target as HTMLElement | null;
+    const inInput = target !== null && target.matches('input, textarea, [contenteditable], select');
+    if (inInput) {
+      return;
+    }
+    if (event.key === '/') {
+      event.preventDefault();
+      const search = document.querySelector<HTMLElement>('app-search-bar input[type="search"]');
+      search?.focus();
+      return;
+    }
+    if (event.key === 'd' || event.key === 'D') {
+      const next = this.settingsStore.resolvedTheme() === 'dark' ? 'light' : 'dark';
+      this.settingsStore.setTheme(next);
+      return;
+    }
+    if (event.key === '?') {
+      this.helpOpen.set(true);
+    }
+  }
 }

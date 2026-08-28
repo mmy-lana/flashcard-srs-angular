@@ -1,12 +1,10 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Badge } from '../../shared/atoms/badge/badge';
 import { Button } from '../../shared/atoms/button/button';
 import { Divider } from '../../shared/atoms/divider/divider';
 import { Input } from '../../shared/atoms/input/input';
 import { Modal } from '../../shared/atoms/modal/modal';
 import { Surface } from '../../shared/atoms/surface/surface';
-import { EmptyState } from '../../shared/molecules/empty-state/empty-state';
 import { ShortcutHelp } from '../../shared/molecules/shortcut-help/shortcut-help';
 import { CardStore } from '../../core/store/card.store';
 import { DeckStore } from '../../core/store/deck.store';
@@ -28,7 +26,7 @@ interface ImportOutcome {
 
 @Component({
   selector: 'app-settings-page',
-  imports: [Surface, Button, Input, Badge, Divider, Modal, ShortcutHelp, EmptyState],
+  imports: [Surface, Button, Input, Divider, Modal, ShortcutHelp],
   template: `
     <div class="space-y-4">
       <header>

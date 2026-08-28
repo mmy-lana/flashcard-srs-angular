@@ -1,6 +1,5 @@
 import { Component, computed, input, output, signal } from '@angular/core';
 import type { Deck } from '../../../core/models/deck.model';
-import { Badge } from '../../atoms/badge/badge';
 import { Button } from '../../atoms/button/button';
 import { Icon } from '../../atoms/icon/icon';
 import { IconButton } from '../../atoms/icon-button/icon-button';
@@ -11,7 +10,7 @@ export type DeckAction = 'study' | 'edit' | 'delete';
 
 @Component({
   selector: 'app-deck-card',
-  imports: [Surface, Badge, ProgressBar, Button, IconButton, Icon],
+  imports: [Surface, ProgressBar, Button, IconButton, Icon],
   template: `
     <app-surface [padding]="'md'" [interactive]="true" class="flex h-full flex-col">
       <div class="flex items-start gap-3">

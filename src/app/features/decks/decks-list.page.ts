@@ -1,7 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Button } from '../../shared/atoms/button/button';
-import { IconButton } from '../../shared/atoms/icon-button/icon-button';
 import { Modal } from '../../shared/atoms/modal/modal';
 import { ConfirmDialog } from '../../shared/molecules/confirm-dialog/confirm-dialog';
 import { SearchBar } from '../../shared/molecules/search-bar/search-bar';
@@ -16,7 +15,7 @@ export type DeckSort = 'name' | 'recent' | 'due';
 
 @Component({
   selector: 'app-decks-list-page',
-  imports: [SearchBar, DeckGrid, Button, IconButton, Modal, DeckForm, ConfirmDialog],
+  imports: [SearchBar, DeckGrid, Button, Modal, DeckForm, ConfirmDialog],
   template: `
     <div class="space-y-4">
       <header class="flex flex-wrap items-center justify-between gap-3">
