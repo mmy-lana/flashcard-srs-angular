@@ -32,7 +32,7 @@ interface DayCell {
         @for (day of last30(); track day.iso) {
           <button
             type="button"
-            class="focus-visible:ring-accent flex h-11 w-9 shrink-0 flex-col items-center justify-center rounded-lg text-xs tabular-nums focus-visible:ring-2 focus-visible:outline-none"
+            class="focus-visible:ring-accent flex h-11 w-11 shrink-0 touch-manipulation flex-col items-center justify-center rounded-lg text-xs tabular-nums focus-visible:ring-2 focus-visible:outline-none"
             [class.bg-accent]="day.isToday"
             [class.bg-surface-muted]="!day.isToday && day.count === 0"
             [class.bg-accent-muted]="!day.isToday && day.count > 0"

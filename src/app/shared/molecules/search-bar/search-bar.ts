@@ -15,10 +15,12 @@ import { Icon } from '../../atoms/icon/icon';
       </span>
       <input
         type="search"
+        name="search"
         [value]="query()"
         [placeholder]="placeholder()"
         [attr.aria-label]="ariaLabel()"
         autocomplete="off"
+        spellcheck="false"
         enterkeyhint="search"
         (input)="onInput($event)"
         class="border-border bg-surface text-fg placeholder:text-fg-muted/60 focus:border-accent focus-visible:ring-accent h-11 w-full touch-manipulation rounded-lg border py-2 pr-3 pl-10 text-sm focus-visible:ring-2 focus-visible:outline-none [&::-webkit-search-cancel-button]:hidden"

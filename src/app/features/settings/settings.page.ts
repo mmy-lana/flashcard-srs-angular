@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Button } from '../../shared/atoms/button/button';
 import { Divider } from '../../shared/atoms/divider/divider';
@@ -85,14 +85,18 @@ interface ImportOutcome {
               <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <app-input
                   label="Daily goal (reviews per day)"
+                  name="dailyGoal"
                   type="number"
+                  inputmode="numeric"
                   [value]="dailyGoalValue()"
                   (valueChange)="setDailyGoal($event)"
                   hint="Your target number of reviews each day."
                 />
                 <app-input
                   label="New cards per day"
+                  name="newPerDay"
                   type="number"
+                  inputmode="numeric"
                   [value]="newPerDayValue()"
                   (valueChange)="setNewPerDay($event)"
                   hint="How many new cards each session introduces."
@@ -173,7 +177,9 @@ interface ImportOutcome {
 
               @if (outcome(); as outcome) {
                 <p
-                  class="mt-3 rounded-lg border p-3 text-sm"
+                  #outcome
+                  tabindex="-1"
+                  class="focus-visible:ring-accent mt-3 rounded-lg border p-3 text-sm focus-visible:ring-2 focus-visible:outline-none"
                   [class.border-rate-again]="outcome.isError"
                   [class.border-accent]="!outcome.isError"
                   [class.text-rate-again]="outcome.isError"
@@ -252,6 +258,7 @@ export class SettingsPage {
   protected readonly outcome = signal<ImportOutcome | null>(null);
   protected readonly pendingImport = signal<{ raw: string; fileName: string } | null>(null);
   protected readonly mergePrompt = signal(false);
+  protected readonly outcomeEl = viewChild<ElementRef<HTMLElement>>('outcome');
 
   protected readonly TABS: readonly { id: SettingsTab; label: string }[] = [
     { id: 'appearance', label: 'Appearance' },
@@ -316,14 +323,22 @@ export class SettingsPage {
     this.settingsStore.update({ keyboardShortcuts: !this.settings().keyboardShortcuts });
   }
 
+  /** Sets the outcome message and moves focus to it when it is an error. */
+  private reportOutcome(message: string, isError: boolean): void {
+    this.outcome.set({ message, isError });
+    if (isError) {
+      requestAnimationFrame(() => this.outcomeEl()?.nativeElement.focus());
+    }
+  }
+
   protected exportJson(): void {
     downloadJsonExport(this.deckStore.decks(), this.cardStore.cards());
-    this.outcome.set({ message: 'JSON backup downloaded.', isError: false });
+    this.reportOutcome('JSON backup downloaded.', false);
   }
 
   protected exportCsv(): void {
     downloadCsvExport(this.deckStore.decks(), this.cardStore.cards());
-    this.outcome.set({ message: 'CSV backup downloaded.', isError: false });
+    this.reportOutcome('CSV backup downloaded.', false);
   }
 
   protected onFileSelected(event: Event): void {
@@ -355,18 +370,18 @@ export class SettingsPage {
       cards: this.cardStore.cards(),
     });
     if (result.errors.length > 0) {
-      this.outcome.set({
-        message: `Import failed: ${result.errors.slice(0, 3).join(' ')}${result.errors.length > 3 ? '…' : ''}`,
-        isError: true,
-      });
+      this.reportOutcome(
+        `Import failed: ${result.errors.slice(0, 3).join(' ')}${result.errors.length > 3 ? '…' : ''}`,
+        true,
+      );
       return;
     }
     this.deckStore.hydrate(result.decks);
     this.cardStore.hydrate(result.cards);
-    this.outcome.set({
-      message: `Imported ${result.decks.length} deck(s) and ${result.cards.length} card(s) from ${pending.fileName}.`,
-      isError: false,
-    });
+    this.reportOutcome(
+      `Imported ${result.decks.length} deck(s) and ${result.cards.length} card(s) from ${pending.fileName}.`,
+      false,
+    );
     this.pendingImport.set(null);
   }
 
@@ -376,17 +391,19 @@ export class SettingsPage {
       algo: this.settings().defaultAlgo,
     });
     if (result.cards.length === 0) {
-      this.outcome.set({
-        message: `CSV import produced no cards. ${result.errors.slice(0, 3).join(' ')}`,
-        isError: true,
-      });
+      this.reportOutcome(
+        `CSV import produced no cards. ${result.errors.slice(0, 3).join(' ')}`,
+        true,
+      );
       return;
     }
     this.cardStore.hydrate([...this.cardStore.cards(), ...result.cards]);
-    this.outcome.set({
-      message: `Imported ${result.cards.length} card(s).${result.errors.length > 0 ? ` ${result.errors.length} row(s) skipped.` : ''}`,
-      isError: result.errors.length > 0,
-    });
+    this.reportOutcome(
+      `Imported ${result.cards.length} card(s).${
+        result.errors.length > 0 ? ` ${result.errors.length} row(s) skipped.` : ''
+      }`,
+      result.errors.length > 0,
+    );
     this.pendingImport.set(null);
   }
 }

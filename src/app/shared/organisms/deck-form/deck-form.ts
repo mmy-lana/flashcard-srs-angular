@@ -16,7 +16,7 @@ import { TagInput } from '../../molecules/tag-input/tag-input';
           label="Deck name"
           [value]="name()"
           (valueChange)="name.set($event)"
-          placeholder="e.g. Spanish Basics"
+          placeholder="e.g. Spanish Basics…"
           [invalid]="submitted() && name().trim().length === 0"
           [error]="'The deck name is required.'"
         />

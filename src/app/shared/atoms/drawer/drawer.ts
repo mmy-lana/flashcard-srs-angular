@@ -26,7 +26,7 @@ import { IconButton } from '../icon-button/icon-button';
           appFocusTrap
           (keydown)="onKeydown($event)"
           [class]="panelClasses()"
-          class="border-border bg-surface absolute top-0 flex h-full w-64 max-w-[85vw] flex-col overscroll-contain shadow-lg focus-visible:outline-none"
+          class="border-border bg-surface absolute top-0 flex h-full w-64 max-w-[85vw] flex-col overscroll-contain shadow-lg"
         >
           <header class="border-border flex items-center justify-between gap-2 border-b px-4 py-3">
             <h2 id="drawer-title" class="text-fg text-base font-semibold">{{ label() }}</h2>

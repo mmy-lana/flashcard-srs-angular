@@ -13,11 +13,11 @@ export type TagColor = 'rose' | 'amber' | 'sky' | 'mint' | 'lavender';
       @if (removable()) {
         <button
           type="button"
-          class="focus-visible:ring-accent ml-1 inline-flex h-4 w-4 touch-manipulation items-center justify-center rounded-full focus-visible:ring-2 focus-visible:outline-none"
+          class="focus-visible:ring-accent relative -m-1 ml-0.5 inline-flex h-8 w-8 touch-manipulation items-center justify-center rounded-full focus-visible:ring-2 focus-visible:outline-none"
           [attr.aria-label]="removeLabel()"
           (click)="removed.emit()"
         >
-          <app-icon name="close" [size]="12" />
+          <app-icon name="close" [size]="14" />
         </button>
       }
     </span>

@@ -32,7 +32,7 @@ export type CardSort = 'due' | 'ease' | 'created' | 'state';
         <div class="flex flex-wrap gap-1.5">
           <button
             type="button"
-            class="focus-visible:ring-accent inline-flex min-h-[44px] items-center rounded-full px-3 text-xs font-medium focus-visible:ring-2 focus-visible:outline-none"
+            class="focus-visible:ring-accent inline-flex min-h-[44px] touch-manipulation items-center rounded-full px-3 text-xs font-medium focus-visible:ring-2 focus-visible:outline-none"
             [class.bg-accent]="selectedTag() === null"
             [class.text-accent-fg]="selectedTag() === null"
             [class.bg-surface-muted]="selectedTag() !== null"
@@ -44,7 +44,7 @@ export type CardSort = 'due' | 'ease' | 'created' | 'state';
           @for (tag of availableTags(); track tag) {
             <button
               type="button"
-              class="focus-visible:ring-accent inline-flex min-h-[44px] items-center rounded-full px-3 text-xs font-medium focus-visible:ring-2 focus-visible:outline-none"
+              class="focus-visible:ring-accent inline-flex min-h-[44px] touch-manipulation items-center rounded-full px-3 text-xs font-medium focus-visible:ring-2 focus-visible:outline-none"
               [class.bg-accent]="selectedTag() === tag"
               [class.text-accent-fg]="selectedTag() === tag"
               [class.bg-surface-muted]="selectedTag() !== tag"
@@ -68,7 +68,7 @@ export type CardSort = 'due' | 'ease' | 'created' | 'state';
         <!-- Mobile: stacked cards -->
         <div class="flex flex-col gap-2 lg:hidden">
           @for (card of cards(); track card.id) {
-            <app-surface [padding]="'none'">
+            <app-surface [padding]="'none'" class="virtualized-row block">
               <app-card-row
                 [card]="card"
                 (editRequested)="editRequested.emit($event)"

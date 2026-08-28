@@ -25,7 +25,7 @@ import { Surface } from '../../atoms/surface/surface';
           leadingIcon="play"
           class="flex-1"
           (clicked)="studyAgain.emit()"
-          >Study again</app-button
+          >Study Again</app-button
         >
         <app-button
           variant="secondary"
@@ -33,7 +33,7 @@ import { Surface } from '../../atoms/surface/surface';
           class="flex-1"
           (clicked)="backToDeck.emit()"
         >
-          Back to deck
+          Back to Deck
         </app-button>
       </div>
     </app-surface>

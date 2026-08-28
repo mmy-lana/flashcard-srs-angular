@@ -26,7 +26,7 @@ import { FocusTrapDirective } from '../focus-trap/focus-trap.directive';
           [attr.aria-label]="label()"
           appFocusTrap
           (keydown)="onKeydown($event)"
-          class="border-border bg-surface relative flex max-h-[92dvh] w-full flex-col overflow-y-auto overscroll-contain rounded-t-2xl border shadow-lg focus-visible:outline-none sm:max-w-md sm:rounded-xl"
+          class="border-border bg-surface relative flex max-h-[92dvh] w-full flex-col overflow-y-auto overscroll-contain rounded-t-2xl border shadow-lg sm:max-w-md sm:rounded-xl"
         >
           <header class="border-border flex items-center justify-between gap-2 border-b px-4 py-3">
             <h2 id="modal-title" class="text-fg text-base font-semibold">{{ label() }}</h2>

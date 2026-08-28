@@ -64,7 +64,7 @@ export type DeckAction = 'study' | 'edit' | 'delete';
         }
         <div class="mt-3">
           <app-button size="sm" leadingIcon="play" class="w-full" (clicked)="action('study')">
-            Study now
+            Study Now
           </app-button>
         </div>
       </div>

@@ -27,7 +27,7 @@ import { Component, input } from '@angular/core';
         stroke-linecap="round"
       ></path>
     </svg>
-    <span class="sr-only">Loading</span>
+    <span class="sr-only">Loading…</span>
   `,
   styles: `
     :host {

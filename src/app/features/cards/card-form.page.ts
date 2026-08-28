@@ -24,7 +24,7 @@ import { DeckStore } from '../../core/store/deck.store';
             <span class="text-fg-muted font-normal">in {{ deck.name }}</span>
           </h1>
           <app-card-form
-            [submitLabel]="isEdit() ? 'Save changes' : 'Save Card'"
+            [submitLabel]="isEdit() ? 'Save Changes' : 'Save Card'"
             [initialFront]="initialFront()"
             [initialBack]="initialBack()"
             [initialTags]="initialTags()"

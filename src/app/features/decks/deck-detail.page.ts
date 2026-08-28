@@ -65,7 +65,7 @@ import { toIsoDate } from '../../core/util/date.util';
                 Study
               </app-button>
               <app-button variant="secondary" leadingIcon="plus" (clicked)="addCard()">
-                Add card
+                Add Card
               </app-button>
               <app-icon-button
                 icon="edit"
@@ -75,7 +75,7 @@ import { toIsoDate } from '../../core/util/date.util';
               />
               <app-icon-button
                 icon="trash"
-                label="Delete deck"
+                label="Delete Deck"
                 variant="danger"
                 (clicked)="deleteTarget.set(true)"
               />
@@ -110,16 +110,16 @@ import { toIsoDate } from '../../core/util/date.util';
             title="No matching cards"
             description="Adjust your search or filters, or add a new card."
           >
-            <app-button leadingIcon="plus" (clicked)="addCard()">Add card</app-button>
+            <app-button leadingIcon="plus" (clicked)="addCard()">Add Card</app-button>
           </app-empty-state>
         }
 
         <app-confirm-dialog
           [open]="deleteTarget()"
-          title="Delete deck?"
+          title="Delete Deck?"
           [message]="deckDeleteMessage()"
-          confirmLabel="Delete deck"
-          cancelLabel="Keep deck"
+          confirmLabel="Delete Deck"
+          cancelLabel="Keep Deck"
           [danger]="true"
           (confirmed)="confirmDelete(deck.id)"
           (cancelled)="deleteTarget.set(false)"
@@ -127,10 +127,10 @@ import { toIsoDate } from '../../core/util/date.util';
 
         <app-confirm-dialog
           [open]="cardToDelete() !== null"
-          title="Delete card?"
+          title="Delete Card?"
           [message]="'This will permanently delete this card. This cannot be undone.'"
-          confirmLabel="Delete card"
-          cancelLabel="Keep card"
+          confirmLabel="Delete Card"
+          cancelLabel="Keep Card"
           [danger]="true"
           (confirmed)="confirmDeleteCard()"
           (cancelled)="cardToDelete.set(null)"

@@ -43,7 +43,7 @@ import { toIsoDate } from '../../core/util/date.util';
             description="No cards are due right now. Add more cards or come back later."
           >
             <app-button leadingIcon="plus" variant="secondary" (clicked)="createDeck()">
-              New deck
+              New Deck
             </app-button>
           </app-empty-state>
         } @else {

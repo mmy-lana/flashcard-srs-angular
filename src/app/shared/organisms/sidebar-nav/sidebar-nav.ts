@@ -39,7 +39,7 @@ const NAV_ITEMS: NavItem[] = [
           <a
             [routerLink]="item.href"
             routerLinkActive="bg-accent-muted text-fg"
-            class="text-fg-muted hover:bg-surface-muted hover:text-fg focus-visible:ring-accent flex min-h-[44px] items-center gap-3 rounded-lg px-3 text-sm font-medium focus-visible:ring-2 focus-visible:outline-none"
+            class="text-fg-muted hover:bg-surface-muted hover:text-fg focus-visible:ring-accent flex min-h-[44px] touch-manipulation items-center gap-3 rounded-lg px-3 text-sm font-medium focus-visible:ring-2 focus-visible:outline-none"
           >
             <app-icon [name]="item.icon" [size]="18" />
             <span class="truncate">{{ item.label }}</span>

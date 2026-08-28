@@ -12,11 +12,13 @@ import { Component, computed, input, model } from '@angular/core';
       <input
         [id]="resolvedId()"
         [type]="type()"
+        [name]="name() || null"
         [value]="value()"
         [placeholder]="placeholder()"
         [disabled]="disabled()"
         [required]="required()"
         [autocomplete]="autocomplete()"
+        [attr.inputmode]="inputmode() || null"
         [attr.aria-label]="ariaLabel()"
         [attr.aria-invalid]="invalid() ? 'true' : null"
         [attr.aria-describedby]="describedBy()"
@@ -35,6 +37,7 @@ import { Component, computed, input, model } from '@angular/core';
 })
 export class Input {
   readonly id = input<string>('');
+  readonly name = input<string>('');
   readonly label = input<string | null>(null);
   readonly ariaLabel = input<string | null>(null);
   readonly value = model<string>('');
@@ -46,6 +49,7 @@ export class Input {
   readonly disabled = input(false);
   readonly required = input(false);
   readonly autocomplete = input<string>('off');
+  readonly inputmode = input<string | null>(null);
 
   protected readonly resolvedId = computed(
     () => this.id() || `input-${Math.random().toString(36).slice(2, 9)}`,

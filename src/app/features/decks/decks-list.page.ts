@@ -23,7 +23,7 @@ export type DeckSort = 'name' | 'recent' | 'due';
           <h1 class="text-fg text-xl font-bold [text-wrap:balance]">Decks</h1>
           <p class="text-fg-muted text-sm">{{ visibleDecks().length }} deck(s)</p>
         </div>
-        <app-button leadingIcon="plus" (clicked)="openCreate()">New deck</app-button>
+        <app-button leadingIcon="plus" (clicked)="openCreate()">New Deck</app-button>
       </header>
 
       <div class="flex flex-wrap items-center gap-2">
@@ -55,7 +55,7 @@ export type DeckSort = 'name' | 'recent' | 'due';
         (deleteRequested)="requestDelete($event)"
       />
 
-      <app-modal [open]="editorOpen()" [label]="editingDeck() ? 'Edit deck' : 'New deck'">
+      <app-modal [open]="editorOpen()" [label]="editingDeck() ? 'Edit Deck' : 'New Deck'">
         <app-deck-form
           [submitLabel]="editingDeck() ? 'Save changes' : 'Create deck'"
           [initial]="editingDeck()"
@@ -66,10 +66,10 @@ export type DeckSort = 'name' | 'recent' | 'due';
 
       <app-confirm-dialog
         [open]="deleteTarget() !== null"
-        title="Delete deck?"
+        title="Delete Deck?"
         [message]="deleteMessage()"
-        confirmLabel="Delete deck"
-        cancelLabel="Keep deck"
+        confirmLabel="Delete Deck"
+        cancelLabel="Keep Deck"
         [danger]="true"
         (confirmed)="confirmDelete()"
         (cancelled)="deleteTarget.set(null)"

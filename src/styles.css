@@ -34,6 +34,13 @@
   --color-fg: #e6edf5;
   --color-fg-muted: #94a3b8;
   --color-accent-muted: #134e4a;
+
+  /* Pastel chips shift to dark tones so light text keeps sufficient contrast. */
+  --color-pastel-rose: #4c0519;
+  --color-pastel-amber: #451a03;
+  --color-pastel-sky: #082f49;
+  --color-pastel-mint: #022c22;
+  --color-pastel-lavender: #2e1065;
 }
 
 :root {
@@ -78,6 +85,12 @@ body {
   .flip-scene.is-flipped .flip-front {
     display: none;
   }
+}
+
+/* Lightweight list virtualization for large card collections */
+.virtualized-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 96px;
 }
 
 /* Markdown rendering typography */
@@ -256,6 +269,19 @@ code[class*='language-'] {
 .token.regex,
 .token.important {
   color: var(--color-rate-hard);
+}
+.dark .token.property,
+.dark .token.tag,
+.dark .token.boolean,
+.dark .token.number,
+.dark .token.constant,
+.dark .token.symbol,
+.dark .token.deleted {
+  color: #fda4af;
+}
+.dark .token.regex,
+.dark .token.important {
+  color: #fbbf24;
 }
 .token.important,
 .token.bold {

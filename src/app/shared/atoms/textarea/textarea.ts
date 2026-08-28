@@ -11,6 +11,7 @@ import { Component, computed, input, model } from '@angular/core';
       }
       <textarea
         [id]="resolvedId()"
+        [name]="name() || null"
         [value]="value()"
         [placeholder]="placeholder()"
         [disabled]="disabled()"
@@ -34,6 +35,7 @@ import { Component, computed, input, model } from '@angular/core';
 })
 export class Textarea {
   readonly id = input<string>('');
+  readonly name = input<string>('');
   readonly label = input<string | null>(null);
   readonly ariaLabel = input<string | null>(null);
   readonly value = model<string>('');

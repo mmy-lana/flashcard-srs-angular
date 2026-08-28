@@ -93,7 +93,7 @@ const GRADE_BY_KEY: Record<string, Grade> = {
           description="There are no cards waiting to be reviewed in this deck."
         >
           <app-button leadingIcon="arrow-left" variant="secondary" (clicked)="goBack()">
-            Back to deck
+            Back to Deck
           </app-button>
         </app-empty-state>
       </div>
@@ -101,10 +101,10 @@ const GRADE_BY_KEY: Record<string, Grade> = {
 
     <app-confirm-dialog
       [open]="exitConfirm()"
-      title="End this session?"
+      title="End This Session?"
       message="Reviewed cards are saved, but your place in this session will be lost."
-      confirmLabel="End session"
-      cancelLabel="Keep studying"
+      confirmLabel="End Session"
+      cancelLabel="Keep Studying"
       [danger]="true"
       (confirmed)="exitSession()"
       (cancelled)="exitConfirm.set(false)"
