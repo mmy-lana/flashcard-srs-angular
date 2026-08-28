@@ -13,6 +13,11 @@ import { Component, input } from '@angular/core';
       ></div>
     }
   `,
+  styles: `
+    :host {
+      display: block;
+    }
+  `,
 })
 export class Divider {
   readonly orientation = input<'horizontal' | 'vertical'>('horizontal');

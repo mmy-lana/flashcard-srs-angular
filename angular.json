@@ -51,7 +51,17 @@
                 "input": "public"
               }
             ],
-            "styles": ["src/styles.css"]
+            "styles": ["src/styles.css"],
+            "allowedCommonJsDependencies": [
+              "prismjs",
+              "prismjs/components/prism-markup",
+              "prismjs/components/prism-css",
+              "prismjs/components/prism-clike",
+              "prismjs/components/prism-javascript",
+              "prismjs/components/prism-typescript",
+              "prismjs/components/prism-bash",
+              "prismjs/components/prism-json"
+            ]
           },
           "configurations": {
             "production": {
