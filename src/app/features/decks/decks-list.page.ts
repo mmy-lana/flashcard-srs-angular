@@ -52,6 +52,7 @@ export type DeckSort = 'name' | 'recent' | 'due';
         (studyRequested)="goStudy($event)"
         (editRequested)="openEdit($event)"
         (deleteRequested)="requestDelete($event)"
+        (viewRequested)="viewDeck($event)"
       />
 
       <app-modal [open]="editorOpen()" [label]="editingDeck() ? 'Edit Deck' : 'New Deck'">
@@ -218,5 +219,9 @@ export class DecksListPage {
 
   protected goStudy(deckId: string): void {
     this.router.navigate([`/decks/${deckId}/study`]);
+  }
+
+  protected viewDeck(deckId: string): void {
+    this.router.navigate(['/decks', deckId]);
   }
 }

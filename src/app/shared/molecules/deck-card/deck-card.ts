@@ -14,20 +14,29 @@ export type DeckAction = 'study' | 'edit' | 'delete';
   template: `
     <app-surface [padding]="'md'" [interactive]="true" class="flex h-full flex-col">
       <div class="flex items-start gap-3">
-        <span
-          [class]="accentClass()"
-          class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg"
+        <button
+          type="button"
+          class="focus-visible:ring-accent -m-1 flex min-h-[44px] flex-1 items-start gap-3 rounded-lg p-1 text-left focus-visible:ring-2 focus-visible:outline-none"
+          [attr.aria-label]="'View ' + deck().name"
+          (click)="viewDeck()"
         >
-          <app-icon name="deck" [size]="20" />
-        </span>
-        <div class="min-w-0 flex-1">
-          <h3 class="text-fg truncate text-sm font-semibold" [title]="deck().name">
-            {{ deck().name }}
-          </h3>
-          @if (deck().description) {
-            <p class="text-fg-muted mt-0.5 line-clamp-2 text-xs">{{ deck().description }}</p>
-          }
-        </div>
+          <span
+            [class]="accentClass()"
+            class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg"
+          >
+            <app-icon name="deck" [size]="20" />
+          </span>
+          <span class="min-w-0 flex-1">
+            <span class="text-fg block truncate text-sm font-semibold" [title]="deck().name">
+              {{ deck().name }}
+            </span>
+            @if (deck().description) {
+              <span class="text-fg-muted mt-0.5 line-clamp-2 block text-xs">
+                {{ deck().description }}
+              </span>
+            }
+          </span>
+        </button>
         <app-icon-button
           icon="more"
           [label]="'Actions for ' + deck().name"
@@ -77,6 +86,7 @@ export class DeckCard {
   readonly totalCards = input(0);
   readonly lastStudied = input<string | null>(null);
   readonly actionTriggered = output<DeckAction>();
+  readonly viewRequested = output<string>();
 
   protected readonly menuOpen = signal(false);
 
@@ -94,5 +104,10 @@ export class DeckCard {
   protected action(action: DeckAction): void {
     this.menuOpen.set(false);
     this.actionTriggered.emit(action);
+  }
+
+  protected viewDeck(): void {
+    this.menuOpen.set(false);
+    this.viewRequested.emit(this.deck().id);
   }
 }

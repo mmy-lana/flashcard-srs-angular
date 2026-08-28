@@ -52,6 +52,7 @@ import { toIsoDate } from '../../core/util/date.util';
             (studyRequested)="studyDeck($event)"
             (editRequested)="editDeck($event)"
             (deleteRequested)="deleteDeck($event)"
+            (viewRequested)="viewDeck($event)"
           />
         }
       </section>
@@ -88,6 +89,10 @@ export class DashboardPage {
 
   protected studyDeck(deckId: string): void {
     this.router.navigate([`/decks/${deckId}/study`]);
+  }
+
+  protected viewDeck(deckId: string): void {
+    this.router.navigate(['/decks', deckId]);
   }
 
   protected editDeck(deckId: string): void {

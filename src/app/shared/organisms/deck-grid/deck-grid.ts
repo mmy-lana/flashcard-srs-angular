@@ -27,6 +27,7 @@ import { EmptyState } from '../../molecules/empty-state/empty-state';
             [totalCards]="countFor(deck.id)"
             [lastStudied]="lastStudiedFor(deck.id)"
             (actionTriggered)="onAction(deck, $event)"
+            (viewRequested)="viewRequested.emit($event)"
           />
         }
       </div>
@@ -38,6 +39,7 @@ export class DeckGrid {
   readonly studyRequested = output<string>();
   readonly editRequested = output<string>();
   readonly deleteRequested = output<string>();
+  readonly viewRequested = output<string>();
 
   private readonly cardStore = inject(CardStore);
 

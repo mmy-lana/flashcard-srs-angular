@@ -22,7 +22,7 @@ import { StreakStore } from '../../../core/store/streak.store';
 
       <a
         routerLink="/dashboard"
-        class="focus-visible:ring-accent flex min-w-0 items-center gap-2 rounded-lg focus-visible:ring-2 focus-visible:outline-none"
+        class="focus-visible:ring-accent lg:hidden flex min-w-0 items-center gap-2 rounded-lg focus-visible:ring-2 focus-visible:outline-none"
       >
         <span
           class="bg-accent text-accent-fg flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
