@@ -2,6 +2,10 @@ export type Grade = 'again' | 'hard' | 'good' | 'easy';
 export type SrsAlgo = 'sm2' | 'leitner';
 export type CardState = 'new' | 'learning' | 'review' | 'relearning';
 
+export const SRS_ALGOS: readonly SrsAlgo[] = ['sm2', 'leitner'];
+export const CARD_STATES: readonly CardState[] = ['new', 'learning', 'review', 'relearning'];
+export const GRADES: readonly Grade[] = ['again', 'hard', 'good', 'easy'];
+
 export interface SrsState {
   algo: SrsAlgo;
   state: CardState;
