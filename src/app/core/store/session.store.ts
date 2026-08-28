@@ -73,7 +73,7 @@ export class SessionStore {
 
   /** Builds the due queue and begins an active session. */
   start(deckId: string | null, today: Date): void {
-    const cards = deckId === null ? this.cardStore.cards() : this.cardStore.byDeck(deckId)();
+    const cards = deckId === null ? this.cardStore.cards() : this.cardStore.getCardsByDeck(deckId);
     const queue = buildDueQueue(cards, today, {
       newPerDay: this.settingsStore.settings().newPerDay,
     });

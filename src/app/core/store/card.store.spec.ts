@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Card } from '../models/card.model';
-import { toIsoDate } from '../util/date.util';
+import { addDays, toIsoDate } from '../util/date.util';
 import { CardStore } from './card.store';
 
 const TODAY = new Date(2026, 7, 29);
@@ -23,7 +23,7 @@ function makeCard(id: string, overrides: Partial<Card> = {}): Card {
       reps: 0,
       lapses: 0,
       box: 1,
-      due: toIsoDate(TODAY),
+      due: toIsoDate(new Date()),
       lastReviewed: null,
     },
     ...overrides,
@@ -69,22 +69,59 @@ describe('CardStore', () => {
 
   it('computes per-deck, due, and tag selectors', () => {
     const store = TestBed.inject(CardStore);
+    const past = toIsoDate(addDays(new Date(), -1));
+    const future = toIsoDate(addDays(new Date(), 7));
     store.hydrate([
       makeCard('c1', { deckId: 'deck-1', tags: ['alpha'] }),
-      makeCard('c2', {
-        deckId: 'deck-1',
-        srs: { ...makeCard('x').srs, state: 'review', due: toIsoDate(new Date(2026, 7, 28)) },
-      }),
+      makeCard('c2', { deckId: 'deck-1', srs: { ...makeCard('x').srs, state: 'review', due: past } }),
       makeCard('c3', {
         deckId: 'deck-2',
-        srs: { ...makeCard('x').srs, due: toIsoDate(new Date(2026, 8, 5)) },
+        srs: { ...makeCard('x').srs, due: future },
         tags: ['beta', 'alpha'],
       }),
     ]);
-    expect(store.byDeck('deck-1')()).toHaveLength(2);
-    expect(store.dueCount(TODAY)()).toBe(2);
-    expect(store.dueByDeck('deck-2', TODAY)()).toHaveLength(0);
+    expect(store.getCardsByDeck('deck-1')).toHaveLength(2);
+    expect(store.dueCount()).toBe(2);
+    expect(store.getDueCardsForDeck('deck-2')).toHaveLength(0);
+    expect(store.getDueCountForDeck('deck-2')).toBe(0);
     expect(store.allTags()).toEqual(['alpha', 'beta']);
+  });
+
+  it('exposes dueCards and per-deck due counts', () => {
+    const store = TestBed.inject(CardStore);
+    const past = toIsoDate(addDays(new Date(), -1));
+    const future = toIsoDate(addDays(new Date(), 7));
+    store.hydrate([
+      makeCard('a', { deckId: 'd1' }),
+      makeCard('b', { deckId: 'd1', srs: { ...makeCard('x').srs, due: past } }),
+      makeCard('c', { deckId: 'd2', srs: { ...makeCard('x').srs, due: future } }),
+    ]);
+    expect(store.dueCards().map((c) => c.id).sort()).toEqual(['a', 'b']);
+    expect(store.dueCountByDeck().get('d1')).toBe(2);
+    expect(store.getDueCountForDeck('d2')).toBe(0);
+  });
+
+  it('restoreSrs resets a card SRS state and bumps updatedAt', () => {
+    const store = TestBed.inject(CardStore);
+    const card = store.add({ deckId: 'd1', front: 'q', back: 'a', tags: [] });
+    const fresh = { ...card.srs };
+    store.applyReview(card, 'good', new Date());
+    expect(store.cards()[0].srs.reps).toBe(1);
+    store.restoreSrs(card.id, fresh);
+    const restored = store.cards().find((c) => c.id === card.id)!;
+    expect(restored.srs).toEqual(fresh);
+    expect(restored.srs.reps).toBe(0);
+    expect(new Date(restored.updatedAt).getTime()).toBeGreaterThanOrEqual(
+      new Date(card.updatedAt).getTime(),
+    );
+  });
+
+  it('getCardsByDeck / getDueCountForDeck / getDueCardsForDeck return empty/zero for unknown decks', () => {
+    const store = TestBed.inject(CardStore);
+    store.hydrate([makeCard('a', { deckId: 'd1' })]);
+    expect(store.getCardsByDeck('nope')).toEqual([]);
+    expect(store.getDueCountForDeck('nope')).toBe(0);
+    expect(store.getDueCardsForDeck('nope')).toEqual([]);
   });
 
   it('applies a real SM-2 review end-to-end', () => {

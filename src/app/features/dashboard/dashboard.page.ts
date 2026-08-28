@@ -67,7 +67,7 @@ export class DashboardPage {
 
   protected readonly deckCount = this.deckStore.deckCount;
   protected readonly cardCount = computed(() => this.cardStore.cards().length);
-  protected readonly dueToday = this.cardStore.dueCount(this.today);
+  protected readonly dueToday = this.cardStore.dueCount;
   protected readonly streakCurrent = computed(() => this.streakStore.streak().current);
 
   /** Decks that have at least one card due today. */

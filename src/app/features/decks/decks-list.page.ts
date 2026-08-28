@@ -9,7 +9,6 @@ import { DeckGrid } from '../../shared/organisms/deck-grid/deck-grid';
 import { CardStore } from '../../core/store/card.store';
 import { DeckStore } from '../../core/store/deck.store';
 import type { Deck, DeckInput } from '../../core/models/deck.model';
-import { toIsoDate } from '../../core/util/date.util';
 
 export type DeckSort = 'name' | 'recent' | 'due';
 
@@ -128,9 +127,7 @@ export class DecksListPage {
     if (this.sort() === 'name') {
       sorted.sort((a, b) => a.name.localeCompare(b.name));
     } else if (this.sort() === 'due') {
-      const todayIso = toIsoDate(new Date());
-      const dueCount = (deckId: string) =>
-        this.cardStore.cards().filter((c) => c.deckId === deckId && c.srs.due <= todayIso).length;
+      const dueCount = (deckId: string) => this.cardStore.getDueCountForDeck(deckId);
       sorted.sort((a, b) => dueCount(b.id) - dueCount(a.id));
     } else {
       sorted.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));

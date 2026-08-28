@@ -12,7 +12,6 @@ import { CardList } from '../../shared/organisms/card-list/card-list';
 import type { CardSort } from '../../shared/organisms/card-list/card-list';
 import { CardStore } from '../../core/store/card.store';
 import { DeckStore } from '../../core/store/deck.store';
-import { toIsoDate } from '../../core/util/date.util';
 
 @Component({
   selector: 'app-deck-detail-page',
@@ -169,11 +168,12 @@ export class DeckDetailPage {
 
   protected readonly cards = computed(() => {
     const id = this.deckId();
-    return id === null ? [] : this.cardStore.byDeck(id)();
+    return id === null ? [] : this.cardStore.getCardsByDeck(id);
   });
-  protected readonly dueCount = computed(
-    () => this.cards().filter((c) => c.srs.due <= toIsoDate(new Date())).length,
-  );
+  protected readonly dueCount = computed(() => {
+    const id = this.deckId();
+    return id === null ? 0 : this.cardStore.getDueCountForDeck(id);
+  });
   protected readonly cardCount = computed(() => this.cards().length);
 
   protected readonly visibleCards = computed(() => {

@@ -61,10 +61,10 @@ export class TopBar {
   readonly title = input<string | null>(null);
 
   protected readonly streak = this.streakStore.streak;
-  protected readonly dueToday = this.cardStore.dueCount(new Date());
+  protected readonly dueToday = this.cardStore.dueCount;
   protected readonly isDark = this.settingsStore.resolvedTheme;
 
-  protected readonly dueLabel = () => `${this.cardStore.dueCount(new Date())} cards due today`;
+  protected readonly dueLabel = () => `${this.cardStore.dueCount()} cards due today`;
 
   protected toggleTheme(): void {
     const next = this.isDark() ? 'light' : 'dark';

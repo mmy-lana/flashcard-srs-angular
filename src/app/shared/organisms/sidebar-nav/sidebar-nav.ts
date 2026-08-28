@@ -65,9 +65,9 @@ export class SidebarNav {
   protected readonly NAV_ITEMS = NAV_ITEMS;
   protected readonly streak = this.streakStore.streak;
 
-  protected readonly dueToday = this.cardStore.dueCount(new Date());
+  protected readonly dueToday = this.cardStore.dueCount;
   protected readonly streakLabel = () =>
     `Current streak: ${this.streakStore.streak().current} day(s)`;
   protected readonly dueTodayLabel = () =>
-    `${this.cardStore.dueCount(new Date())()} cards due today`;
+    `${this.cardStore.dueCount()} cards due today`;
 }
