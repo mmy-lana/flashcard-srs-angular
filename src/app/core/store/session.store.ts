@@ -38,6 +38,15 @@ export const INITIAL_SESSION_STATE: SessionState = {
   cardsDue: 0,
 };
 
+/** Deterministic ordering for practice mode: due date ascending, then createdAt ascending. */
+function byPracticeOrder(a: Card, b: Card): number {
+  const dueCompare = a.srs.due.localeCompare(b.srs.due);
+  if (dueCompare !== 0) {
+    return dueCompare;
+  }
+  return a.createdAt.localeCompare(b.createdAt);
+}
+
 @Injectable({ providedIn: 'root' })
 export class SessionStore {
   private readonly _state = signal<SessionState>(INITIAL_SESSION_STATE);
@@ -82,12 +91,14 @@ export class SessionStore {
   }
 
   /** Builds the due queue and begins an active session. */
-  start(deckId: string | null, today: Date): void {
+  start(deckId: string | null, today: Date, forceAllCards = false): void {
     this._history.set([]);
     const cards = deckId === null ? this.cardStore.cards() : this.cardStore.getCardsByDeck(deckId);
-    const queue = buildDueQueue(cards, today, {
-      newPerDay: this.settingsStore.settings().newPerDay,
-    });
+    const queue = forceAllCards
+      ? [...cards].sort(byPracticeOrder)
+      : buildDueQueue(cards, today, {
+          newPerDay: this.settingsStore.settings().newPerDay,
+        });
     const ids = queue.map((c) => c.id);
     const [currentId, ...rest] = ids;
     this._state.set({

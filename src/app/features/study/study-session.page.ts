@@ -11,6 +11,7 @@ import { SessionSummary } from '../../shared/organisms/session-summary/session-s
 import { StudyFlashcard } from '../../shared/organisms/study-flashcard/study-flashcard';
 import type { SessionLog } from '../../core/models/session.model';
 import type { Grade } from '../../core/models/srs.model';
+import { CardStore } from '../../core/store/card.store';
 import { SessionStore } from '../../core/store/session.store';
 import { SettingsStore } from '../../core/store/settings.store';
 
@@ -128,6 +129,7 @@ const GRADE_BY_KEY: Record<string, Grade> = {
 export class StudySessionPage {
   protected readonly sessionStore = inject(SessionStore);
   private readonly settingsStore = inject(SettingsStore);
+  private readonly cardStore = inject(CardStore);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
@@ -169,7 +171,16 @@ export class StudySessionPage {
 
   protected startSession(): void {
     if (this.sessionStore.state().status === 'done') this.sessionStore.finish();
-    this.sessionStore.start(this.deckId(), new Date());
+    const deckId = this.deckId();
+    // Practice mode: when a specific deck has nothing due but does have cards,
+    // study ALL of its cards (ignoring due dates / newPerDay). This also makes
+    // "Study Again" re-run the full deck after a practice session future-dates
+    // every card, instead of locking the user out.
+    const forceAllCards =
+      deckId !== null &&
+      this.cardStore.getDueCountForDeck(deckId) === 0 &&
+      this.cardStore.getCardsByDeck(deckId).length > 0;
+    this.sessionStore.start(deckId, new Date(), forceAllCards);
     if (this.sessionStore.state().status === 'active') {
       // Focus the flashcard when the session begins.
       requestAnimationFrame(() => {

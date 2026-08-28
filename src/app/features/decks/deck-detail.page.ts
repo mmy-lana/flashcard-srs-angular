@@ -60,8 +60,8 @@ import { DeckStore } from '../../core/store/deck.store';
               </div>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-              <app-button leadingIcon="play" [disabled]="dueCount() === 0" (clicked)="goStudy()">
-                Study
+              <app-button leadingIcon="play" [disabled]="cardCount() === 0" (clicked)="goStudy()">
+                {{ dueCount() === 0 ? 'Practice All Cards (' + cardCount() + ')' : 'Study' }}
               </app-button>
               <app-button variant="secondary" leadingIcon="plus" (clicked)="addCard()">
                 Add Card
