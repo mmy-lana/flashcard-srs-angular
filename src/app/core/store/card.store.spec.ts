@@ -73,7 +73,10 @@ describe('CardStore', () => {
     const future = toIsoDate(addDays(new Date(), 7));
     store.hydrate([
       makeCard('c1', { deckId: 'deck-1', tags: ['alpha'] }),
-      makeCard('c2', { deckId: 'deck-1', srs: { ...makeCard('x').srs, state: 'review', due: past } }),
+      makeCard('c2', {
+        deckId: 'deck-1',
+        srs: { ...makeCard('x').srs, state: 'review', due: past },
+      }),
       makeCard('c3', {
         deckId: 'deck-2',
         srs: { ...makeCard('x').srs, due: future },
@@ -96,7 +99,12 @@ describe('CardStore', () => {
       makeCard('b', { deckId: 'd1', srs: { ...makeCard('x').srs, due: past } }),
       makeCard('c', { deckId: 'd2', srs: { ...makeCard('x').srs, due: future } }),
     ]);
-    expect(store.dueCards().map((c) => c.id).sort()).toEqual(['a', 'b']);
+    expect(
+      store
+        .dueCards()
+        .map((c) => c.id)
+        .sort(),
+    ).toEqual(['a', 'b']);
     expect(store.dueCountByDeck().get('d1')).toBe(2);
     expect(store.getDueCountForDeck('d2')).toBe(0);
   });
