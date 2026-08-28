@@ -1,0 +1,81 @@
+@import 'tailwindcss';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --breakpoint-xs: 375px;
+
+  --color-surface: #ffffff;
+  --color-surface-muted: #f7f8fa;
+  --color-border: #e2e6ec;
+  --color-fg: #0f172a;
+  --color-fg-muted: #5b6472;
+
+  --color-accent: #0d9488;
+  --color-accent-fg: #ffffff;
+  --color-accent-muted: #ccfbf1;
+
+  --color-pastel-rose: #fde2e4;
+  --color-pastel-amber: #fcefc7;
+  --color-pastel-sky: #dbeafe;
+  --color-pastel-mint: #d1fae5;
+  --color-pastel-lavender: #ede9fe;
+
+  --color-rate-again: #e11d48;
+  --color-rate-hard: #d97706;
+  --color-rate-good: #0d9488;
+  --color-rate-easy: #2563eb;
+}
+
+.dark {
+  --color-surface: #0f172a;
+  --color-surface-muted: #1a2333;
+  --color-border: #283449;
+  --color-fg: #e6edf5;
+  --color-fg-muted: #94a3b8;
+  --color-accent-muted: #134e4a;
+}
+
+:root {
+  color-scheme: light;
+}
+.dark {
+  color-scheme: dark;
+}
+
+html,
+body {
+  height: 100%;
+}
+body {
+  background-color: var(--color-surface);
+  color: var(--color-fg);
+  font-family:
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    Helvetica,
+    Arial,
+    sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Honor prefers-reduced-motion: collapse 3D flip to an instant swap */
+@media (prefers-reduced-motion: reduce) {
+  .flip-card,
+  .flip-card.is-flipped {
+    transition: none !important;
+    transform: none !important;
+  }
+  .flip-back {
+    transform: none !important;
+  }
+  .flip-scene:not(.is-flipped) .flip-back {
+    display: none;
+  }
+  .flip-scene.is-flipped .flip-front {
+    display: none;
+  }
+}

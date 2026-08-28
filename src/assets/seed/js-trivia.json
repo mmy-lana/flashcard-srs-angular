@@ -1,0 +1,19 @@
+{
+  "deck": {
+    "name": "JS & TS Trivia",
+    "description": "Core JavaScript and TypeScript concepts.",
+    "color": "pastel-sky"
+  },
+  "cards": [
+    {
+      "front": "What is a `closure`?",
+      "back": "A function bundled with references to its surrounding lexical scope.",
+      "tags": ["functions"]
+    },
+    {
+      "front": "What does `===` check that `==` does not?",
+      "back": "Strict equality also compares **type**, with no coercion.",
+      "tags": ["operators"]
+    }
+  ]
+}

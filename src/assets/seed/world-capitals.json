@@ -1,0 +1,11 @@
+{
+  "deck": {
+    "name": "World Capitals",
+    "description": "Country to capital mapping.",
+    "color": "pastel-mint"
+  },
+  "cards": [
+    { "front": "Japan", "back": "Tokyo", "tags": ["asia"] },
+    { "front": "Canada", "back": "Ottawa", "tags": ["americas"] }
+  ]
+}

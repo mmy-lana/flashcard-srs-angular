@@ -1,0 +1,12 @@
+{
+  "deck": {
+    "name": "Spanish Basics",
+    "description": "Starter Spanish vocabulary.",
+    "color": "pastel-rose"
+  },
+  "cards": [
+    { "front": "hola", "back": "hello", "tags": ["greeting"] },
+    { "front": "gracias", "back": "thank you", "tags": ["politeness"] },
+    { "front": "por favor", "back": "please", "tags": ["politeness"] }
+  ]
+}

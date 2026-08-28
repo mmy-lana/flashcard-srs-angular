@@ -1,0 +1,14 @@
+{
+  "deck": {
+    "name": "CLI Commands",
+    "description": "Common shell commands.",
+    "color": "pastel-amber"
+  },
+  "cards": [
+    {
+      "front": "How to find files by name recursively?",
+      "back": "`find . -name 'needle.txt'`",
+      "tags": ["find"]
+    }
+  ]
+}
