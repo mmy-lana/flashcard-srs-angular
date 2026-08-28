@@ -84,11 +84,7 @@ const GRADE_BY_KEY: Record<string, Grade> = {
                 (revealRequested)="reveal()"
               />
             </div>
-            <app-rating-controls
-              [disabled]="!sessionStore.isFlipped()"
-              [goodFocusTrigger]="goodFocus()"
-              (rated)="rate($event)"
-            />
+            <app-rating-controls [disabled]="!sessionStore.isFlipped()" (rated)="rate($event)" />
             <p class="text-fg-muted text-center text-xs">
               Space reveals the answer · 1–4 rate · N skip · Esc exit
             </p>
@@ -138,7 +134,6 @@ export class StudySessionPage {
   protected readonly deckId = signal<string | null>(null);
   protected readonly exitConfirm = signal(false);
   protected readonly helpOpen = signal(false);
-  protected readonly goodFocus = signal(0);
 
   protected readonly currentCard = this.sessionStore.current;
   protected readonly progressLabel = () =>
@@ -164,13 +159,6 @@ export class StudySessionPage {
       this.startSession();
     });
 
-    // On flip: move focus to the rating group (Good button).
-    effect(() => {
-      if (this.sessionStore.isFlipped()) {
-        this.goodFocus.set(this.goodFocus() + 1);
-      }
-    });
-
     // On done: focus the summary's primary action.
     effect(() => {
       if (this.sessionStore.state().status === 'done') {
@@ -192,6 +180,14 @@ export class StudySessionPage {
 
   protected reveal(): void {
     this.sessionStore.reveal();
+    // Move focus to the most common rating (Good) once Angular has re-rendered
+    // and re-enabled the rating buttons. `#rating-good` is on the <app-button>
+    // host; drill into the native <button> it wraps (the host itself is not
+    // focusable). rAF runs after the zone microtask flush, so [disabled] has
+    // updated to false before we focus.
+    requestAnimationFrame(() => {
+      document.querySelector<HTMLButtonElement>('#rating-good button')?.focus();
+    });
   }
 
   protected rate(grade: Grade): void {
@@ -263,7 +259,7 @@ export class StudySessionPage {
     if ((event.key === ' ' || event.key === 'Enter') && status === 'active') {
       if (!this.sessionStore.isFlipped()) {
         event.preventDefault();
-        this.sessionStore.reveal();
+        this.reveal();
       }
       return;
     }

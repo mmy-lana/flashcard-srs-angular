@@ -1,4 +1,4 @@
-import { Component, ElementRef, effect, inject, input, output } from '@angular/core';
+import { Component, input, output } from '@angular/core';
 import type { Grade } from '../../../core/models/srs.model';
 import { Button } from '../../atoms/button/button';
 import type { ButtonVariant } from '../../atoms/button/button';
@@ -47,28 +47,10 @@ const RATING_VARIANTS: Record<Grade, ButtonVariant> = {
 })
 export class RatingControls {
   readonly disabled = input(false);
-  /**
-   * Bumping this signal asks the component to focus the "Good" button
-   * (the most common rating) — used for post-flip focus management.
-   */
-  readonly goodFocusTrigger = input(0);
   readonly rated = output<Grade>();
-
-  private readonly host = inject(ElementRef<HTMLElement>);
 
   protected readonly RATING_ORDER = RATING_ORDER;
   protected readonly RATING_LABELS = RATING_LABELS;
   protected readonly RATING_SHORTCUTS = RATING_SHORTCUTS;
   protected readonly RATING_VARIANTS = RATING_VARIANTS;
-
-  constructor() {
-    effect(() => {
-      if (this.goodFocusTrigger() > 0) {
-        const goodButton = this.host.nativeElement.querySelector(
-          'app-button[data-rating="good"] button',
-        ) as HTMLButtonElement | null;
-        goodButton?.focus();
-      }
-    });
-  }
 }
