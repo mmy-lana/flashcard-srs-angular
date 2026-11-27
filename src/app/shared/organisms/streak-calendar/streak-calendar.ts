@@ -16,7 +16,7 @@ interface DayCell {
   template: `
     <div class="border-border bg-surface rounded-xl border p-4">
       <div class="mb-3 flex items-center justify-between gap-2">
-        <h3 class="text-fg text-sm font-semibold">Study activity</h3>
+        <h2 class="text-fg text-sm font-semibold">Study activity</h2>
         <span class="text-fg-muted flex items-center gap-1 text-xs">
           <app-icon name="fire" [size]="14" />
           <span class="tabular-nums">{{ streak().current }}</span> day streak

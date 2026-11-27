@@ -40,6 +40,7 @@ const GRADE_BY_KEY: Record<string, Grade> = {
     EmptyState,
   ],
   template: `
+    <h1 class="sr-only">Study session</h1>
     @if (sessionStore.state().status === 'done') {
       <div class="bg-surface flex min-h-dvh items-center justify-center p-4">
         <app-session-summary
@@ -98,6 +99,7 @@ const GRADE_BY_KEY: Record<string, Grade> = {
           icon="check"
           title="Nothing due right now"
           description="There are no cards waiting to be reviewed in this deck."
+          [headingLevel]="2"
         >
           <app-button leadingIcon="arrow-left" variant="secondary" (clicked)="goBack()">
             Back to Deck

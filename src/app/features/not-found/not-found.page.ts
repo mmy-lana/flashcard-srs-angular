@@ -12,6 +12,7 @@ import { EmptyState } from '../../shared/molecules/empty-state/empty-state';
         icon="alert"
         title="Page not found"
         description="The page you are looking for does not exist or has moved."
+        [headingLevel]="1"
       >
         <app-button leadingIcon="home" (clicked)="goHome()">Back to dashboard</app-button>
       </app-empty-state>

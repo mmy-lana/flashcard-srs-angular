@@ -1,989 +1,1138 @@
-# PLAN.md — Flashcard SRS (Spaced Repetition Learning App)
+# PLAN.md — Feature: Rich starter decks, Reset action, Practice-anytime flow
 
-A 100% frontend-only, offline-first spaced repetition flashcard app built with **Angular 22 (Standalone Components + Signals)** and **Tailwind CSS v4**. Clean, flat educational UI with modern borders, flat pastel accents, and full dark/light mode. No backend, no server, no telemetry.
-
-> This document is decision-complete. A builder agent executing on DeepSeek V4 Flash can implement the project by following it top-to-bottom without making additional architectural choices.
-
----
-
-## 0. Key Decisions Summary
-
-| Area            | Decision                                                                                                                 | Rationale                                                                               |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
-| Framework       | Angular 22.1.x standalone + Signals                                                                                      | Latest stable; signals-first reactive state; standalone components only.                |
-| Styling         | Tailwind CSS v4.3.3 via `@tailwindcss/postcss`                                                                           | `@import "tailwindcss"` single-line setup; CSS-first theme tokens.                      |
-| TypeScript      | ~6.0.x (pinned by `ng new`)                                                                                              | `@angular/compiler-cli@22` peer range is `>=6.0 <6.1`. **Never override to 7.x.**       |
-| Package manager | pnpm 11.x exclusively                                                                                                    | Repo convention.                                                                        |
-| State           | Signals-based stores (no NgRx)                                                                                           | Lightweight, matches Angular 22 idioms.                                                 |
-| Storage         | `localStorage` + JSON behind a `StorageService` abstraction                                                              | Card data is tiny (<5MB); sync + simple. Interface allows future IndexedDB swap.        |
-| SRS algorithm   | SM-2 (primary) + Leitner (alternative), pluggable `Scheduler`                                                            | SM-2 = industry standard; Leitner = simpler box model.                                  |
-| Markdown        | `marked@18` + `DOMPurify@3` + `prismjs@1.30`                                                                             | Render + sanitize + syntax highlight.                                                   |
-| Test runner     | Vitest 4 via `@analogjs/vitest-angular`                                                                                  | Karma is deprecated; Vitest covers pure-TS engine and Angular components in one runner. |
-| Theme           | Tailwind class strategy (`.dark`) + persisted pref + `color-scheme`                                                      | Required for dark mode + OS scrollbar fix.                                              |
-| Deploy          | Vercel (primary) / Netlify (alt), SPA rewrite                                                                            | Static `dist/flashcard-srs/browser`.                                                    |
-| Design language | Slate neutrals + single teal accent + pastel category chips, 1px borders, no gradients, no glow, no generic icon circles | Avoids generic AI aesthetic; flat + educational.                                        |
+> Scoped feature plan (Fix-Architect deliverable). Replaces the previous bug-fix
+> plan that occupied this file (recover it via `git show 1b79786:PLAN.md` if
+> needed). This file documents only the 4-part feature request: (1) replace the
+> four seed JSONs with rich 16-card decks, (2) add a "Reset & Load Starter Decks"
+> action in Settings, (3) remove artificial daily lockouts from the study flow,
+> (4) verify with `pnpm test` + `pnpm build`. **No source code is modified by
+> this plan — it is a blueprint for the build/fix phase.**
 
 ---
 
-## 1. Exact pnpm CLI Init Commands & Full Dependency List
+## 1. Root cause / decision summary
 
-### 1.1 Environment requirements
+This is a feature, not a bug, but three pre-existing design gaps make the
+feature non-trivial. They are restated here as the rationale for the chosen
+implementation.
 
-- Node `^20.19 || ^22.12 || ^24` (current: 24.16.0 — OK).
-- pnpm `>=10` (current: 11.22.0 — OK).
-- Verified available: `pnpm dlx @angular/cli@22.1.6 version` -> Angular CLI **22.1.6**. We pin `@angular/cli@22.1.6` explicitly rather than assuming a default.
+### 1.1 Starter decks are placeholder stubs
+`src/assets/seed/*.json` contain 3 / 2 / 2 / 1 = **8** trivial cards total
+(`hola`→`hello`, etc.). `SeedLoader.load()` statically imports them and maps
+each to a `Deck` + `Card[]` with a fresh `sm2` SRS state. The JSON shape is
+`{ "deck": { name, description, color }, "cards": [{ front, back, tags }] }`
+and `resolveJsonModule: true` is set in `tsconfig.json`. We replace the card
+arrays with 16 richly-formatted Markdown cards each (64 total), keeping deck
+names and colors identical so the structural specs stay valid.
 
-### 1.2 Scaffold command (Angular standalone app, CSS, no SSR, no Karma)
+### 1.2 No "reset to starter" path exists
+`LocalStorageService` has `get/set/remove/has/exportAll` but **no `clear()`**.
+`BootstrapService.initialize()` is the only place that seeds: it early-returns
+when `STORAGE_KEYS.seeded` is present, otherwise loads seeds, hydrates
+`DeckStore`/`CardStore`, and sets `seeded=true`. The settings page already
+has an `outcome` signal + `reportOutcome(message, isError)` + a `role="status"`
+box (no toast component exists anywhere — grep-confirmed), so confirmation UX
+is reused from that pattern.
 
-```bash
-NG_CLI_ANALYTICS=false pnpm dlx @angular/cli@22.1.6 new flashcard-srs \
-  --package-manager=pnpm \
-  --style=css \
-  --ssr=false \
-  --skip-tests \
-  --skip-git \
-  --defaults
-```
+**Chosen reset wiring (least invasive, SOLID):** add a scoped `clear()` to
+`LocalStorageService` that removes only the app-managed keys (iterate
+`Object.values(STORAGE_KEYS)`, mirroring `exportAll()`), then in the settings
+page call `storage.clear()` followed by `bootstrap.initialize()`. Because
+`clear()` removes the `seeded` key, `initialize()` no longer early-returns and
+re-runs the full seed+hydrate+mark-seeded flow — the `seeded` flag is restored
+**for free**, with zero duplication of the seed/hydrate/seeded logic and no
+`STORAGE_KEYS` import leaking into the page. This is cleaner than option (b)
+(iterating `STORAGE_KEYS` in the page) because it keeps key-knowledge inside the
+storage service and reuses `BootstrapService`.
 
-- `--style=css` — Tailwind v4 lives in plain CSS; no preprocessor needed.
-- `--ssr=false` — offline-first SPA; no server rendering.
-- `--skip-tests` — skip Karma/Jasmine generation; we add Vitest instead (see 1.4).
-- `--defaults` — accept defaults for any remaining prompt (zone strategy defaults to `zone.js`, which we keep for max compatibility; signals work fine alongside zone.js).
-- If a prompt still appears, accept the default. Do **not** choose zoneless (keeps the Vitest Angular setup predictable).
+### 1.3 Study flow locks users out when nothing is due
+`SessionStore.start(deckId, today)` builds the queue via `buildDueQueue(cards,
+today, { newPerDay })`, which filters to due cards and slices `new` cards to
+`newPerDay`. When the queue is empty, `start()` sets `status: 'done'`
+immediately. `DeckDetailPage` disables the Study button when `dueCount() === 0`,
+and `StudySessionPage`'s `studyAgain` re-calls `start(deckId, new Date())` — so
+after a practice session (which future-dates every card) `dueCount` becomes 0
+and Study Again loops into the empty/done summary. There is no "practice all"
+notion.
 
-### 1.3 Add runtime dependencies
+**Chosen wiring (auto-detection, recommended over query params):** add an
+optional third param `forceAllCards = false` to `SessionStore.start`. When true,
+build the queue from **all** cards in the deck (or all cards if `deckId` is
+null), ignoring due dates and the `newPerDay` cap, ordered by `srs.due`
+ascending then `createdAt` ascending (deterministic). In `StudySessionPage.
+startSession()`, compute `forceAllCards` automatically:
+`deckId !== null && cardStore.getDueCountForDeck(deckId) === 0 &&
+cardStore.getCardsByDeck(deckId).length > 0`. This makes Study Again "just work"
+(after practice all cards are future-dated → dueCount 0 → practice mode
+re-engages) **without any query-param plumbing**, and it makes a direct
+bookmark load of `/decks/:id/study` when nothing is due start a practice
+session instead of locking the user out. The deck-detail page only needs to
+enable + relabel its button; `goStudy()` is unchanged.
 
-```bash
-pnpm add marked@18.0.11 dompurify@3.4.14 prismjs@1.30.0
-```
-
-> Note: `dompurify@3.x` ships its own TypeScript types. **Do NOT** install `@types/dompurify` (it is a deprecated stub).
-
-### 1.4 Add dev dependencies (Tailwind v4, Vitest, tooling)
-
-```bash
-# Tailwind v4 (PostCSS plugin path for Angular's esbuild pipeline)
-pnpm add -D tailwindcss@4.3.3 @tailwindcss/postcss@4.3.3 postcss@8.5.26
-
-# Testing: Vitest + Angular integration
-pnpm add -D vitest@4.1.11 @analogjs/vitest-angular@2.7.1 @vitest/coverage-v8@4.1.11 jsdom@30.0.1 @testing-library/angular@19.4.2
-
-# Code highlight types + node types
-pnpm add -D @types/prismjs@1.26.6 @types/node@26.4.0
-
-# Lint + format (angular-eslint via schematics; see scaffold script)
-pnpm add -D prettier@3.9.6 prettier-plugin-tailwindcss@0.8.1
-```
-
-### 1.5 Full pinned dependency list (final `package.json` expectations)
-
-**dependencies** (from `ng new` + 1.3):
-
-```
-@angular/animations          22.1.4
-@angular/common              22.1.4
-@angular/compiler            22.1.4
-@angular/core                22.1.4
-@angular/forms               22.1.4
-@angular/platform-browser    22.1.4
-@angular/platform-browser-dynamic 22.1.4
-@angular/router              22.1.4
-rxjs                         7.8.2
-tslib                        2.8.1
-zone.js                      0.16.2
-marked                       18.0.11
-dompurify                    3.4.14
-prismjs                      1.30.0
-```
-
-**devDependencies** (from `ng new` + 1.4):
-
-```
-@angular-devkit/build-angular 22.1.6
-@angular/cli                   22.1.6
-@angular/compiler-cli          22.1.4
-typescript                     ~6.0.x   # pinned by ng new; DO NOT override
-@types/node                    26.4.0
-tailwindcss                    4.3.3
-@tailwindcss/postcss           4.3.3
-postcss                        8.5.26
-vitest                         4.1.11
-@analogjs/vitest-angular       2.7.1
-@vitest/coverage-v8            4.1.11
-jsdom                          30.0.1
-@testing-library/angular       19.4.2
-@types/prismjs                 1.26.6
-prettier                       3.9.6
-prettier-plugin-tailwindcss    0.8.1
-angular-eslint                 22.1.0   # added via ng add @angular-eslint/schematics
-eslint                         10.9.1   # pulled by angular-eslint schematics
-```
+**Why auto-detection over `?practice=1`:** the query-param approach requires
+(a) the deck-detail page to append the param when `dueCount===0`, (b) the study
+page to read and store it, and (c) `studyAgain` to re-read or re-append it —
+three coupled touch points. Auto-detection has one source of truth (`dueCount`)
+and zero param plumbing, and it solves the Study Again loop for free. Its only
+edge case (deck with 0 cards) is guarded by the `length > 0` check and by the
+deck-detail button being disabled when `cardCount === 0`.
 
 ---
 
-## 2. One-Shot Scaffolding Script
+## 2. Exact files to change (with justification)
 
-Save as `scripts/scaffold.sh` and run once in the empty project root. It uses `ng new` to produce a **valid `package.json`** (we never hand-write or `touch` JSON), then layers every extra config via `cat << 'EOF' >` heredocs, and creates the atomic folder tree.
+| # | File | Change | Justification |
+| --- | --- | --- | --- |
+| 1 | `src/assets/seed/spanish-basics.json` | Replace `cards` array (16 cards), enrich `description`. | Part 1A. Color `pastel-rose` and name `"Spanish Basics"` unchanged. |
+| 2 | `src/assets/seed/world-capitals.json` | Replace `cards` array (16 cards), enrich `description`. | Part 1B. Color `pastel-mint`, name `"World Capitals"` unchanged. |
+| 3 | `src/assets/seed/js-trivia.json` | Replace `cards` array (16 cards), enrich `description`. | Part 1C. Color `pastel-sky`, name `"JS & TS Trivia"` unchanged. |
+| 4 | `src/assets/seed/cli-commands.json` | Replace `cards` array (16 cards), enrich `description`. | Part 1D. Color `pastel-amber`, name `"CLI Commands"` unchanged. |
+| 5 | `src/app/core/storage/storage.service.ts` | Add `clear()` to the `StorageService` interface and `LocalStorageService` impl; scopes removal to `Object.values(STORAGE_KEYS)`. | Part 2. Needed so the settings page can wipe app data without importing `STORAGE_KEYS` itself; mirrors existing `exportAll()` iteration. |
+| 6 | `src/app/core/storage/storage.service.spec.ts` | Add one test: `clear()` removes every app-managed key. | Part 2/4. Keeps the spec honest about the new method behavior. |
+| 7 | `src/app/features/settings/settings.page.ts` | Inject `LocalStorageService` + `BootstrapService`; add a "Starter decks" section with a danger "Reset & Load Starter Decks" button + `resetAndLoadStarterDecks()` handler that calls `storage.clear()` then `bootstrap.initialize()` and reports outcome. | Part 2. The page already injects `DeckStore`/`CardStore` and has `reportOutcome`; reusing `BootstrapService.initialize()` restores the `seeded` flag automatically. |
+| 8 | `src/app/features/settings/settings.page.spec.ts` | Add one test: clicking the reset button re-seeds 4 decks / 64 cards, sets `seeded=true`, and reports success. | Part 2/4. Optional per the request but specified here to lock in the contract. |
+| 9 | `src/app/core/store/session.store.ts` | Add optional 3rd param `forceAllCards = false` to `start()`; add `byPracticeOrder` comparator; when true, build the queue from all cards (sorted by `due` asc then `createdAt` asc), bypassing `buildDueQueue`. | Part 3. Existing 2-arg call sites (incl. all 14 calls in `session.store.spec.ts` and the one in `study-session.page.ts`) are unaffected because the param defaults to `false`. |
+| 10 | `src/app/core/store/session.store.spec.ts` | Add two tests for `forceAllCards`: builds all-card queue ignoring due dates + `newPerDay`, and works with `deckId === null`. | Part 3/4. Locks in the new behavior; existing tests untouched. |
+| 11 | `src/app/features/decks/deck-detail.page.ts` | Change Study button: `[disabled]="cardCount() === 0"` and label `Study` when `dueCount > 0`, else `Practice All Cards (X)`. `goStudy()` unchanged. | Part 3. Enables practice entry when nothing is due; auto-detection in the study page handles the rest. `cardCount` computed already exists. |
+| 12 | `src/app/features/study/study-session.page.ts` | Inject `CardStore`; in `startSession()` compute `forceAllCards` (auto-detect) and pass it to `sessionStore.start(deckId, new Date(), forceAllCards)`. | Part 3. Fixes the Study-Again lockout loop and makes direct loads practice-ready. The `studyAgain` → `startSession()` binding already exists and needs no change. |
 
-> Principle: never create an empty `.json`/`.yaml`. `ng new` writes valid JSON; every config heredoc below writes complete, parseable content.
+**Explicitly NOT changed (out of scope, with reason):**
 
-```bash
-#!/usr/bin/env bash
-set -euo pipefail
+- `src/app/shared/organisms/session-summary/session-summary.ts` — `studyAgain`
+  output + `(studyAgain)="startSession()"` binding already exist; Study Again is
+  fixed purely by the `startSession()` change in the study page.
+- `src/app/core/store/bootstrap.service.ts` — reused as-is; `initialize()` already
+  does seed+hydrate+mark-seeded.
+- `src/app/core/storage/seed.loader.ts` — mapping logic is unchanged; it already
+  handles arbitrary-length `cards` arrays.
+- `src/app/core/srs/due-queue.ts` — untouched; practice mode bypasses
+  `buildDueQueue` entirely (ordering lives in `session.store.ts`).
+- `src/app/app.routes.ts` — no new routes; `withComponentInputBinding` already
+  binds `:id` to `deckId`.
+- `src/app/app.config.ts` — `BootstrapService` initializer unchanged.
+- Export/import specs (`csv.*`, `json.*`, `schema.validator.spec.ts`) — their
+  `'hola'`/`'hello'` strings are independent local fixtures, not seed content.
+- `card.store.spec.ts` — its `front: 'hola'` is a local `add()` fixture, not the
+  seed JSON. Unaffected.
 
-APP=flashcard-srs
+---
 
-# 1) Base Angular app (writes valid package.json, tsconfig*.json, angular.json)
-NG_CLI_ANALYTICS=false pnpm dlx @angular/cli@22.1.6 new "$APP" \
-  --package-manager=pnpm --style=css --ssr=false --skip-tests --skip-git --defaults
+## 3. Risk assessment
 
-cd "$APP"
+| Risk | Severity | Mitigation |
+| --- | --- | --- |
+| Seed JSON invalid (bad escaping, trailing comma) breaks `resolveJsonModule` + `ng build` | High | §4.1 specifies exact JSON; uses only `\n` escapes and single quotes/backticks for quoting (no `\"` needed); no regex backslash classes; the build step + a `JSON.parse` mental check are the gate. Each file has exactly 16 card objects. |
+| `seed.loader.spec.ts` assertions break (count 8, `front === 'hola'`) | High | §4.5 updates the count to `64` and swaps the content spot-check to a substring match on the new ordering card. Deck-name + color + SRS assertions stay valid. |
+| `clear()` nukes unrelated localStorage keys | Medium | `clear()` iterates only `Object.values(STORAGE_KEYS)` — not `localStorage.clear()`. The added spec asserts all app keys are removed. |
+| `seeded` flag not restored after reset → duplicates on next reload | High | Reusing `bootstrap.initialize()` (which sets `seeded=true` at its end) is the mitigation; the settings spec asserts `localStorage.getItem('flashcard-srs.seeded')` is present after reset. |
+| Adding 3rd param to `start()` breaks existing 2-arg callers | Low | Optional param with default `false`; the 14 spec calls and the 1 page call keep using 2 args. New spec cases cover `true`. |
+| Auto-detection picks practice mode unexpectedly (e.g. new deck with all cards due today but `dueCount` race) | Low | `getDueCountForDeck` is a synchronous computed over `cardStore`; `startSession()` reads it at call time. Only triggers when dueCount is exactly 0. Normal study (dueCount > 0) is unaffected. |
+| Study Again after a real (due) session behaves differently | Low | After a due session, some cards may still be due (e.g. `again` re-queues within the session but final `rate` future-dates them). If any remain due, `dueCount > 0` → Study Again runs a normal due session (correct). If none remain due, practice mode (acceptable — no lockout). |
+| Deck with 0 cards shows "Practice All Cards (0)" | Low | Button is `[disabled]="cardCount() === 0"`, so the 0-card label never renders as clickable. |
+| Settings reset wipes sessions/streak/settings in memory vs storage mismatch | Low | `clear()` removes the keys; store effects re-persist only when their signals change. On next full reload, stores rehydrate from the now-empty storage (defaults). Acceptable for a destructive "reset" action and matches the literal "clear localStorage" requirement. |
+| Markdown not rendering rich content | Low | `MarkdownService.toHtml` uses marked (gfm + breaks) + DOMPurify + Prism; headings, lists, inline code, fenced code blocks all already supported. |
+| Responsive / a11y: new reset button on mobile | Low | Reuses existing `app-button` (≥44px tap target); placed in the data tab inside an `app-surface`; `reportOutcome` status box is existing a11y pattern (`role="status"`, `aria-live`). |
+| `noUnusedLocals` / lint after edits | Low | Plan lists exact imports to add/remove per file (e.g. `CardStore` + `BootstrapService` + `LocalStorageService` in study/settings pages). |
 
-# 2) Runtime + dev deps
-pnpm add marked@18.0.11 dompurify@3.4.14 prismjs@1.30.0
-pnpm add -D tailwindcss@4.3.3 @tailwindcss/postcss@4.3.3 postcss@8.5.26
-pnpm add -D vitest@4.1.11 @analogjs/vitest-angular@2.7.1 @vitest/coverage-v8@4.1.11 jsdom@30.0.1 @testing-library/angular@19.4.2
-pnpm add -D @types/prismjs@1.26.6 @types/node@26.4.0 prettier@3.9.6 prettier-plugin-tailwindcss@0.8.1
+Overall: **medium risk concentrated in JSON validity + spec updates; logic
+changes are additive and backward-compatible.**
 
-# 3) ESLint via Angular schematics (non-interactive)
-NG_CLI_ANALYTICS=false pnpm dlx @angular/cli@22.1.6 add @angular-eslint/schematics --skip-confirmation || true
+---
 
-# 4) Package scripts (safe: pnpm pkg set never empties the file)
-pnpm pkg set scripts.dev="ng serve"
-pnpm pkg set scripts.build="ng build"
-pnpm pkg set scripts.test="vitest run"
-pnpm pkg set scripts.test:watch="vitest"
-pnpm pkg set scripts.coverage="vitest run --coverage"
-pnpm pkg set scripts.lint="ng lint"
-pnpm pkg set scripts.format="prettier --write ."
-pnpm pkg set scripts.format:check="prettier --check ."
+## 4. Ordered fix checklist
 
-# 5) Tailwind v4 PostCSS config
-cat << 'EOF' > .postcssrc.json
+### Part 1 — Seed JSONs (write these four files verbatim)
+
+> JSON rules used throughout: string values in double quotes; newlines as `\n`;
+> bullet lines as `\n* `; bold `**...**`, italics `*...*`, headings `### ...`
+> and fenced code ```` ```javascript ```` are literal characters (no escaping);
+> quoting inside content uses **single quotes** or **backticks** only (never
+> unescaped `"`); **no backslash sequences other than `\n`** (so no `\d`-style
+> regex classes). Each file has exactly **16** card objects. Deck names and
+> colors are unchanged from the originals.
+
+#### 4.1A `src/assets/seed/spanish-basics.json`
+
+```json
 {
-  "plugins": {
-    "@tailwindcss/postcss": {}
-  }
-}
-EOF
-
-# 6) Global stylesheet: Tailwind import + theme tokens + dark variant + reduced-motion
-cat << 'EOF' > src/styles.css
-@import "tailwindcss";
-
-@custom-variant dark (&:where(.dark, .dark *));
-
-@theme {
-  --breakpoint-xs: 375px;
-
-  --color-surface: #ffffff;
-  --color-surface-muted: #f7f8fa;
-  --color-border: #e2e6ec;
-  --color-fg: #0f172a;
-  --color-fg-muted: #5b6472;
-
-  --color-accent: #0d9488;
-  --color-accent-fg: #ffffff;
-  --color-accent-muted: #ccfbf1;
-
-  --color-pastel-rose: #fde2e4;
-  --color-pastel-amber: #fcefc7;
-  --color-pastel-sky: #dbeafe;
-  --color-pastel-mint: #d1fae5;
-  --color-pastel-lavender: #ede9fe;
-
-  --color-rate-again: #e11d48;
-  --color-rate-hard: #d97706;
-  --color-rate-good: #0d9488;
-  --color-rate-easy: #2563eb;
-}
-
-.dark {
-  --color-surface: #0f172a;
-  --color-surface-muted: #1a2333;
-  --color-border: #283449;
-  --color-fg: #e6edf5;
-  --color-fg-muted: #94a3b8;
-  --color-accent-muted: #134e4a;
-}
-
-:root { color-scheme: light; }
-.dark { color-scheme: dark; }
-
-html, body { height: 100%; }
-body {
-  background-color: var(--color-surface);
-  color: var(--color-fg);
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  -webkit-tap-highlight-color: transparent;
-}
-
-/* Honor prefers-reduced-motion: collapse 3D flip to an instant swap */
-@media (prefers-reduced-motion: reduce) {
-  .flip-card,
-  .flip-card.is-flipped { transition: none !important; transform: none !important; }
-  .flip-back { transform: none !important; }
-  .flip-scene:not(.is-flipped) .flip-back { display: none; }
-  .flip-scene.is-flipped .flip-front { display: none; }
-}
-EOF
-
-# 7) Remove Karma artifacts if generated (we use Vitest)
-rm -f karma.conf.js src/test.ts
-
-# 8) Vitest config (single runner for pure-TS engine + Angular components)
-cat << 'EOF' > vitest.config.ts
-import { defineConfig } from '@analogjs/vitest-angular/config';
-
-export default defineConfig({
-  test: {
-    globals: true,
-    environment: 'jsdom',
-    setupFiles: ['src/test-setup.ts'],
-    include: ['src/**/*.{spec,test}.ts'],
-    coverage: {
-      provider: 'v8',
-      reporter: ['text', 'html'],
-      include: ['src/app/core/**/*.ts'],
-      exclude: ['src/app/core/**/*.spec.ts'],
-    },
+  "deck": {
+    "name": "Spanish Basics",
+    "description": "Practical travel and conversational Spanish with pronunciation notes and example sentences.",
+    "color": "pastel-rose"
   },
-});
-EOF
+  "cards": [
+    {
+      "front": "**How do you politely order food or a drink in Spanish?**\n\n*Context: 'I would like a coffee, please.'*",
+      "back": "### **Quisiera un cafe, por favor.**\n\n* **Breakdown:** *Quisiera* = I would like (polite conditional of *querer*).\n* **Pronunciation:** kee-see-EH-rah oon kah-FEH, por fah-VOR.\n* **Alternative:** *Me gustaria un cafe, por favor.*\n* **Tip:** *quisiera* is more deferential than *quiero* (I want).",
+      "tags": ["ordering", "restaurant", "grammar"]
+    },
+    {
+      "front": "**How do you say 'Good morning' in Spanish?**\n\n*Context: greeting someone before noon.*",
+      "back": "### **Buenos dias.**\n\n* **Breakdown:** *buenos* = good, *dias* = days.\n* **Pronunciation:** BWEH-nos DEE-ahs.\n* **Usage:** Use until roughly noon; afterwards switch to *buenas tardes*.\n* **Example:** *Buenos dias, ?como esta usted?* (Good morning, how are you?)",
+      "tags": ["greeting", "time", "politeness"]
+    },
+    {
+      "front": "**How do you ask 'How are you?' in Spanish?**\n\n*Context: both formal and informal.*",
+      "back": "### **?Como estas? / ?Como esta usted?**\n\n* *?Como estas?* — informal (friends, peers).\n* *?Como esta usted?* — formal (strangers, elders).\n* **Pronunciation:** KOH-mo es-TAHS / KOH-mo es-TAH oos-TED.\n* **Common reply:** *Bien, ?y tu?* (Fine, and you?)",
+      "tags": ["greeting", "conversation", "formality"]
+    },
+    {
+      "front": "**How do you say 'thank you' and 'please' in Spanish?**\n\n*Context: basic politeness.*",
+      "back": "### **Gracias** and **Por favor.**\n\n* *Gracias* = thank you. Pronunciation: GRAH-see-ahs.\n* *Muchas gracias* = thank you very much.\n* *Por favor* = please. Pronunciation: por fah-VOR.\n* **Example:** *Un agua, por favor. ¡Gracias!* (A water, please. Thank you!)",
+      "tags": ["politeness", "basics"]
+    },
+    {
+      "front": "**How do you ask 'Where is the restroom?' in Spanish?**\n\n*Context: asking for directions.*",
+      "back": "### **?Donde esta el bano?**\n\n* **Breakdown:** *?donde?* = where, *esta* = is (location), *el bano* = the restroom.\n* **Pronunciation:** DOHN-deh es-TAH el BAH-nyo.\n* **Generalize:** *?Donde esta el hotel?* / *?Donde esta el aeropuerto?*\n* **Reply pattern:** *Esta a la derecha.* (It is on the right.)",
+      "tags": ["directions", "travel", "questions"]
+    },
+    {
+      "front": "**How do you call for help in an emergency in Spanish?**\n\n*Context: urgent situations.*",
+      "back": "### **¡Ayuda!** / **¡Socorro!**\n\n* *¡Ayuda!* = Help! Pronunciation: ah-YOO-dah.\n* *¡Socorro!* = Help! (stronger, desperate). Pronunciation: soh-KOR-roh.\n* **Call a doctor:** *¡Necesito un medico!* (I need a doctor!)\n* **Call the police:** *¡Llame a la policia!* (Call the police!)",
+      "tags": ["emergency", "travel", "safety"]
+    },
+    {
+      "front": "**How do you count from 1 to 10 in Spanish?**\n\n*Context: prices, quantities, exchanging money.*",
+      "back": "### **Numbers 1–10**\n\n* 1 *uno* (OO-noh) · 2 *dos* (dohs) · 3 *tres* (trehs)\n* 4 *cuatro* (KWAH-troh) · 5 *cinco* (SEEN-koh)\n* 6 *seis* (says) · 7 *siete* (see-EH-teh) · 8 *ocho* (OH-choh)\n* 9 *nueve* (noo-EH-veh) · 10 *diez* (dee-EHS)\n* **Example:** *Dos cafes, por favor.* (Two coffees, please.)",
+      "tags": ["numbers", "basics", "shopping"]
+    },
+    {
+      "front": "**What is the difference between *ser* and *estar* (both mean 'to be')?**\n\n*Context: a core grammar distinction.*",
+      "back": "### **Ser** (essence) vs **Estar** (state/location)\n\n* *Ser* — permanent or essential: identity, origin, time.\n  * *Soy de Mexico.* (I am from Mexico.)\n* *Estar* — temporary state or location.\n  * *Estoy cansado.* (I am tired.) · *El hotel esta alli.* (The hotel is there.)\n* **Mnemonic:** *ser* = DOCTOR (Description, Occupation, Characteristic, Time, Origin, Relationship); *estar* = PLACE (Position, Location, Action, Condition, Emotion).",
+      "tags": ["grammar", "verbs", "fundamentals"]
+    },
+    {
+      "front": "**How do you ask for the bill at a restaurant in Spanish?**\n\n*Context: finishing a meal.*",
+      "back": "### **La cuenta, por favor.**\n\n* **Breakdown:** *la cuenta* = the bill / the check.\n* **Pronunciation:** lah KWEHN-tah, por fah-VOR.\n* **Alternative:** *?Me trae la cuenta?* (Could you bring me the bill?)\n* **Cultural note:** In Spain it is common to ask aloud; tipping is small (round up the total).",
+      "tags": ["restaurant", "ordering", "politeness"]
+    },
+    {
+      "front": "**How do you ask 'How much does it cost?' in Spanish?**\n\n*Context: shopping and markets.*",
+      "back": "### **?Cuanto cuesta?** / **?Cuanto vale?**\n\n* *?Cuanto cuesta?* = How much does it cost? Pronunciation: KWAHN-toh KWEHS-tah.\n* For plural items: *?Cuanto cuestan?* (How much do they cost?)\n* **Example:** *?Cuanto cuesta este sombrero?* (How much does this hat cost?)\n* **Tip:** pair with the 1–10 numbers card for prices.",
+      "tags": ["shopping", "numbers", "questions"]
+    },
+    {
+      "front": "**How do you ask 'What time is it?' in Spanish?**\n\n*Context: schedules and meetings.*",
+      "back": "### **?Que hora es?**\n\n* **Breakdown:** *que hora* = what hour / what time.\n* **Pronunciation:** keh OH-rah ehs.\n* **Reply:** *Son las tres.* (It is three o'clock.) · *Es la una.* (It is one.)\n* **Note:** use *es la* only for one o'clock; use *son las* for all other hours.",
+      "tags": ["time", "questions", "basics"]
+    },
+    {
+      "front": "**How do you introduce yourself in Spanish?**\n\n*Context: meeting someone new.*",
+      "back": "### **Me llamo...** / **Mi nombre es...**\n\n* *Me llamo Ana.* = My name is Ana (literally: I call myself Ana). Pronunciation: meh YAH-moh.\n* *Mi nombre es Ana.* = My name is Ana (more formal).\n* **Follow up:** *Mucho gusto.* (Nice to meet you.)\n* **Ask back:** *?Y tu, como te llamas?* (And you, what is your name?)",
+      "tags": ["conversation", "greeting", "basics"]
+    },
+    {
+      "front": "**How do you use the verb *tener* (to have) in Spanish?**\n\n*Context: age, possession, needs.*",
+      "back": "### **Tener** — to have\n\n* **Present conjugation:** *tengo* (I have), *tienes* (you have), *tiene* (he/she/you-formal has), *tenemos* (we have).\n* **Age idiom:** *Tengo veinte anos.* = I am twenty years old (literally: I have twenty years).\n* **Obligation:** *Tengo que ir.* = I have to go.\n* **Hunger/thirst:** *Tengo sed.* (I am thirsty.) · *Tengo hambre.* (I am hungry.)",
+      "tags": ["verbs", "grammar", "fundamentals"]
+    },
+    {
+      "front": "**How do you say 'sorry' or 'excuse me' in Spanish?**\n\n*Context: apologies and passing by.*",
+      "back": "### **Lo siento** / **Perdon** / **Con permiso.**\n\n* *Lo siento* = I am sorry (sympathy or regret). Pronunciation: loh see-EHN-toh.\n* *Perdon* = Excuse me / pardon me (mild apology or to get attention).\n* *Con permiso* = Excuse me (literally 'with permission') — use when passing through or leaving.\n* **Example:** *¡Perdon! ?Donde esta el metro?* (Excuse me! Where is the subway?)",
+      "tags": ["politeness", "conversation", "basics"]
+    },
+    {
+      "front": "**How do you tell a taxi driver to go to your hotel in Spanish?**\n\n*Context: arrival and transport.*",
+      "back": "### **Al hotel... por favor.**\n\n* *Al hotel Plaza, por favor.* = To the Plaza hotel, please.\n* **Pronunciation:** ahl oh-TEHL PLAH-sah, por fah-VOR.\n* **Agree the fare first:** *?Cuanto cuesta hasta el centro?* (How much to downtown?)\n* **En route:** *Gire a la izquierda.* (Turn left.) · *Siga recto.* (Go straight.)",
+      "tags": ["travel", "directions", "transport"]
+    },
+    {
+      "front": "**How do you say 'goodbye' in Spanish?**\n\n*Context: leaving a conversation.*",
+      "back": "### **Adios** / **Hasta luego.**\n\n* *Adios* = goodbye (final). Pronunciation: ah-DYOHS.\n* *Hasta luego* = see you later. Pronunciation: AHS-tah LWEH-goh.\n* **Variations:** *Hasta manana* (see you tomorrow) · *Hasta pronto* (see you soon).\n* **Casual:** *Chao* (bye, common in Latin America).",
+      "tags": ["greeting", "farewell", "basics"]
+    }
+  ]
+}
+```
 
-cat << 'EOF' > src/test-setup.ts
-import 'zone.js';
-import { getTestBed } from '@angular/core/testing';
-import { platformBrowserDynamicTesting } from '@angular/platform-browser-dynamic/testing';
+#### 4.1B `src/assets/seed/world-capitals.json`
 
-getTestBed().initTestEnvironment(
-  platformBrowserDynamicTesting(),
-  { teardown: { destroyAfterEach: true } },
-);
-EOF
-
-# 9) Prettier
-cat << 'EOF' > .prettierrc.json
+```json
 {
-  "singleQuote": true,
-  "printWidth": 100,
-  "trailingComma": "all",
-  "plugins": ["prettier-plugin-tailwindcss"]
+  "deck": {
+    "name": "World Capitals",
+    "description": "Country-to-capital mapping with continent, currency, and trivia.",
+    "color": "pastel-mint"
+  },
+  "cards": [
+    {
+      "front": "**What is the capital of Australia?**\n\n*Hint: It is NOT Sydney or Melbourne.*",
+      "back": "### **Canberra**\n\n* **Continent:** Oceania\n* **Currency:** Australian Dollar (AUD)\n* **Trivia:** Chosen as a compromise between rival cities Sydney and Melbourne in 1908; a purpose-built capital.\n* **Population:** ~400,000 — far smaller than Sydney or Melbourne.",
+      "tags": ["oceania", "capitals", "geography"]
+    },
+    {
+      "front": "**What is the capital of Japan?**\n\n*Hint: It was once called Edo.*",
+      "back": "### **Tokyo**\n\n* **Continent:** Asia\n* **Currency:** Japanese Yen (JPY)\n* **Trivia:** The world's largest metropolitan area by population (~37 million).\n* **Name:** Renamed from Edo to Tokyo ('Eastern Capital') in 1868.",
+      "tags": ["asia", "capitals", "geography"]
+    },
+    {
+      "front": "**What is the capital of Canada?**\n\n*Hint: It is NOT Toronto.*",
+      "back": "### **Ottawa**\n\n* **Continent:** Americas (North)\n* **Currency:** Canadian Dollar (CAD)\n* **Trivia:** Chosen by Queen Victoria in 1857 as a compromise between Toronto and Montreal.\n* **Language:** Officially bilingual (English and French).",
+      "tags": ["americas", "capitals", "geography"]
+    },
+    {
+      "front": "**What is the capital of Brazil?**\n\n*Hint: It is NOT Rio de Janeiro or Sao Paulo.*",
+      "back": "### **Brasilia**\n\n* **Continent:** South America\n* **Currency:** Brazilian Real (BRL)\n* **Trivia:** A planned city inaugurated in 1960, shaped like an airplane when viewed from above.\n* **Architect:** Designed largely by Oscar Niemeyer.",
+      "tags": ["americas", "capitals", "geography"]
+    },
+    {
+      "front": "**What is the capital of the United States?**\n\n*Hint: It is NOT New York City.*",
+      "back": "### **Washington, D.C.**\n\n* **Continent:** Americas (North)\n* **Currency:** United States Dollar (USD)\n* **Trivia:** The 'D.C.' stands for the District of Columbia, a federal district — not a state.\n* **Named after:** George Washington and Christopher Columbus.",
+      "tags": ["americas", "capitals", "geography"]
+    },
+    {
+      "front": "**What is the capital of Egypt?**\n\n*Hint: It sits on the Nile river.*",
+      "back": "### **Cairo**\n\n* **Continent:** Africa\n* **Currency:** Egyptian Pound (EGP)\n* **Trivia:** One of the largest cities in Africa and the Arab world (~21 million metro).\n* **Nickname:** *Masr* in Egyptian Arabic — the same word used for all of Egypt.",
+      "tags": ["africa", "capitals", "geography"]
+    },
+    {
+      "front": "**What is the capital of Kenya?**\n\n*Hint: Its name comes from a Maasai phrase for 'cool waters.'*",
+      "back": "### **Nairobi**\n\n* **Continent:** Africa\n* **Currency:** Kenyan Shilling (KES)\n* **Trivia:** Founded as a rail depot in 1899; the only capital city bordering a national park (Nairobi National Park).\n* **Name:** From the Maasai *Enkare Nairobi* ('cool waters').",
+      "tags": ["africa", "capitals", "geography"]
+    },
+    {
+      "front": "**What is the capital of South Africa?**\n\n*Hint: It actually has THREE capitals.*",
+      "back": "### **Pretoria** (executive), **Cape Town** (legislative), **Bloemfontein** (judicial)\n\n* **Continent:** Africa\n* **Currency:** South African Rand (ZAR)\n* **Trivia:** The only country with three capital cities, one per branch of government.\n* **Largest city:** Johannesburg (not a capital).",
+      "tags": ["africa", "capitals", "geography"]
+    },
+    {
+      "front": "**What is the capital of India?**\n\n*Hint: It is a territory within a larger metro area.*",
+      "back": "### **New Delhi**\n\n* **Continent:** Asia\n* **Currency:** Indian Rupee (INR)\n* **Trivia:** A district within the larger city of Delhi; built by the British and inaugurated in 1931.\n* **Note:** 'Delhi' is the region; 'New Delhi' is the capital district.",
+      "tags": ["asia", "capitals", "geography"]
+    },
+    {
+      "front": "**What is the capital of China?**\n\n*Hint: Its name means 'Northern Capital.'*",
+      "back": "### **Beijing**\n\n* **Continent:** Asia\n* **Currency:** Chinese Yuan (CNY / RMB)\n* **Trivia:** 'Beijing' means 'Northern Capital'; the southern counterpart was Nanjing ('Southern Capital').\n* **Landmark:** Home to the Forbidden City and the Great Wall's Badaling section.",
+      "tags": ["asia", "capitals", "geography"]
+    },
+    {
+      "front": "**What is the capital of Russia?**\n\n*Hint: It is NOT Saint Petersburg.*",
+      "back": "### **Moscow**\n\n* **Continent:** Europe (mostly)\n* **Currency:** Russian Ruble (RUB)\n* **Trivia:** The most populous city entirely within Europe (~13 million).\n* **Landmark:** Red Square and the Kremlin sit at its heart.",
+      "tags": ["europe", "capitals", "geography"]
+    },
+    {
+      "front": "**What is the capital of France?**\n\n*Hint: The 'City of Light.'*",
+      "back": "### **Paris**\n\n* **Continent:** Europe\n* **Currency:** Euro (EUR)\n* **Trivia:** Known as *La Ville Lumiere* ('The City of Light') for its early adoption of street lighting.\n* **Landmark:** The Eiffel Tower was built for the 1889 World's Fair.",
+      "tags": ["europe", "capitals", "geography"]
+    },
+    {
+      "front": "**What is the capital of the United Kingdom?**\n\n*Hint: It lies on the River Thames.*",
+      "back": "### **London**\n\n* **Continent:** Europe\n* **Currency:** Pound Sterling (GBP)\n* **Trivia:** Founded by the Romans as *Londinium* around 43 CE.\n* **Landmark:** Home to the Houses of Parliament and Big Ben.",
+      "tags": ["europe", "capitals", "geography"]
+    },
+    {
+      "front": "**What is the capital of Argentina?**\n\n*Hint: Its residents are called *portenos* ('people of the port').*",
+      "back": "### **Buenos Aires**\n\n* **Continent:** South America\n* **Currency:** Argentine Peso (ARS)\n* **Trivia:** 'Buenos Aires' means 'fair winds'; an autonomous city, not part of any province.\n* **Culture:** The birthplace of the tango.",
+      "tags": ["americas", "capitals", "geography"]
+    },
+    {
+      "front": "**What is the capital of Norway?**\n\n*Hint: It hosts the annual Nobel Peace Prize ceremony.*",
+      "back": "### **Oslo**\n\n* **Continent:** Europe\n* **Currency:** Norwegian Krone (NOK)\n* **Trivia:** Founded around 1040 as a Viking settlement; renamed Christiania (then Kristiania) before reverting to Oslo in 1925.\n* **Landmark:** The Nobel Peace Prize is awarded here each December.",
+      "tags": ["europe", "capitals", "geography"]
+    },
+    {
+      "front": "**What is the capital of New Zealand?**\n\n*Hint: It is NOT Auckland.*",
+      "back": "### **Wellington**\n\n* **Continent:** Oceania\n* **Currency:** New Zealand Dollar (NZD)\n* **Trivia:** The southernmost capital city of an independent state.\n* **Note:** Auckland is the largest city, but Wellington has been the capital since 1865.",
+      "tags": ["oceania", "capitals", "geography"]
+    }
+  ]
 }
-EOF
-cat << 'EOF' > .prettierignore
-dist
-node_modules
-.angular
-EOF
+```
 
-# 10) Deployment configs (both provided; pick one at deploy time)
-cat << 'EOF' > vercel.json
+#### 4.1C `src/assets/seed/js-trivia.json`
+
+```json
 {
-  "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "pnpm build",
-  "outputDirectory": "dist/flashcard-srs/browser",
-  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+  "deck": {
+    "name": "JS & TS Trivia",
+    "description": "Core JavaScript and TypeScript concepts with Markdown code snippets.",
+    "color": "pastel-sky"
+  },
+  "cards": [
+    {
+      "front": "**What is the difference between `==` and `===` in JavaScript?**",
+      "back": "### **Loose (`==`) vs Strict (`===`) Equality**\n\n* `==` performs **type coercion** before comparison:\n```javascript\n0 == false; // true\n'' == 0;     // true\n```\n* `===` compares both **value and type** without coercion:\n```javascript\n0 === false; // false\n'' === 0;    // false\n```\n* **Rule of thumb:** always prefer `===` (and `!==`) to avoid surprising coercions.",
+      "tags": ["operators", "type-coercion", "fundamentals"]
+    },
+    {
+      "front": "**What is a `closure` in JavaScript?**\n\n*Context: functions that remember their lexical scope.*",
+      "back": "### **Closure**\n\n* A closure is a function bundled with references to its surrounding lexical scope.\n* The inner function retains access to outer variables even after the outer function returns.\n```javascript\nfunction counter() {\n  let n = 0;\n  return () => ++n;\n}\nconst inc = counter();\ninc(); // 1\ninc(); // 2\n```\n* **Uses:** data privacy, partial application, and currying.",
+      "tags": ["functions", "scope", "fundamentals"]
+    },
+    {
+      "front": "**What is the difference between `var`, `let`, and `const`?**\n\n*Context: variable declarations.*",
+      "back": "### **`var` vs `let` vs `const`**\n\n* `var` — function-scoped, hoisted, reassignable (avoid in modern code).\n* `let` — block-scoped, not usable before its line (temporal dead zone), reassignable.\n* `const` — block-scoped, must be assigned at declaration, binding cannot be reassigned.\n```javascript\nlet count = 0;\nconst pi = 3.14;\ncount = 1;     // ok\n// pi = 3;     // TypeError\n```\n* **Note:** `const` prevents reassignment, not mutation of object contents.",
+      "tags": ["variables", "fundamentals", "es6"]
+    },
+    {
+      "front": "**What is *hoisting* in JavaScript?**\n\n*Context: why can you call a function before its declaration line?*",
+      "back": "### **Hoisting**\n\n* Declarations are moved to the top of their scope during compilation.\n* `function` declarations are fully hoisted (callable early).\n* `var` is hoisted and initialized as `undefined`.\n* `let`/`const` are hoisted but stay in the **temporal dead zone** until their declaration line.\n```javascript\ngreet(); // ok — function declaration hoisted\nfunction greet() { console.log('hi'); }\nconsole.log(x); // undefined (var)\nvar x = 1;\n```",
+      "tags": ["hoisting", "scope", "fundamentals"]
+    },
+    {
+      "front": "**How does `this` differ between arrow functions and regular functions?**",
+      "back": "### **`this` in Arrow vs Regular Functions**\n\n* Regular functions: `this` is set by **how the function is called**.\n* Arrow functions: `this` is inherited from the **lexical scope** (where it was defined).\n```javascript\nconst obj = {\n  name: 'A',\n  reg() { return this.name; },   // 'A'\n  arr: () => this.name,          // undefined (lexical this)\n};\n```\n* **Tip:** use arrow functions for callbacks that need the enclosing `this`.",
+      "tags": ["functions", "this", "fundamentals"]
+    },
+    {
+      "front": "**What is the relationship between `async/await` and `Promise`?**",
+      "back": "### **`async`/`await` is syntax over Promises**\n\n* An `async` function always returns a `Promise`.\n* `await` pauses until the Promise settles, then yields its value (or throws on rejection).\n```javascript\nasync function load() {\n  try {\n    const res = await fetch('/api');\n    return await res.json();\n  } catch (err) {\n    console.error(err);\n  }\n}\n```\n* **Equivalence:** `await p` replaces `.then(v => ...)`; `try/catch` replaces `.catch`.",
+      "tags": ["async", "promises", "es6"]
+    },
+    {
+      "front": "**How do `map`, `filter`, and `reduce` differ?**\n\n*Context: array transformations.*",
+      "back": "### **`map` / `filter` / `reduce`**\n\n* `map` — transform each element; returns a new array of the same length.\n* `filter` — keep elements that pass a predicate.\n* `reduce` — accumulate elements into a single value.\n```javascript\nconst nums = [1, 2, 3, 4];\nnums.map(n => n * 2);                 // [2, 4, 6, 8]\nnums.filter(n => n % 2);              // [1, 3]\nnums.reduce((sum, n) => sum + n, 0);  // 10\n```",
+      "tags": ["arrays", "functional", "es6"]
+    },
+    {
+      "front": "**How does the JavaScript event loop handle microtasks vs macrotasks?**",
+      "back": "### **Event Loop: Microtasks vs Macrotasks**\n\n* The call stack runs to completion, then the loop drains the **microtask queue** entirely before running one **macrotask**.\n* Microtasks: `Promise.then`, `queueMicrotask`, `MutationObserver`.\n* Macrotasks: `setTimeout`, `setInterval`, I/O, rendering.\n```javascript\nconsole.log('1');\nsetTimeout(() => console.log('4'), 0);\nPromise.resolve().then(() => console.log('3'));\nconsole.log('2');\n// logs: 1, 2, 3, 4\n```",
+      "tags": ["event-loop", "async", "fundamentals"]
+    },
+    {
+      "front": "**Which values are *falsy* in JavaScript?**",
+      "back": "### **Falsy values**\n\n* The six falsy primitives: `false`, `0`, `-0`, `''`, `null`, `undefined`.\n* Plus `NaN` (Not-a-Number).\n* Everything else is truthy — including `'0'`, `[]`, `{}`, and `'false'`.\n```javascript\nBoolean('');     // false\nBoolean('0');    // true\nBoolean([]);     // true\nBoolean(null);   // false\n```\n* **Gotcha:** an empty array `[]` is truthy; check `.length` for emptiness.",
+      "tags": ["type-coercion", "fundamentals", "operators"]
+    },
+    {
+      "front": "**What do the spread (`...`) and rest (`...`) operators do?**",
+      "back": "### **Spread vs Rest**\n\n* **Spread** expands an iterable into individual elements (in array/object/call literals).\n* **Rest** collects multiple elements into one array (in function params or destructuring).\n```javascript\nconst nums = [1, 2];\nconst copy = [...nums, 3];        // [1, 2, 3]\nconst merged = { ...{ a: 1 }, b: 2 }; // { a: 1, b: 2 }\nfunction sum(...all) { return all.reduce((a, b) => a + b, 0); }\nsum(1, 2, 3); // 6\n```",
+      "tags": ["es6", "arrays", "functions"]
+    },
+    {
+      "front": "**How does object and array *destructuring* work?**",
+      "back": "### **Destructuring**\n\n* Unpack values from arrays or properties from objects into distinct variables.\n```javascript\nconst [first, ...rest] = [1, 2, 3];   // first=1, rest=[2,3]\nconst { name, age = 0 } = { name: 'A' }; // name='A', age=0\nfunction greet({ name }) { return 'hi ' + name; }\n```\n* **Renames:** `const { name: who } = obj;` binds `who`.\n* **Defaults:** `= value` applies when the source is `undefined`.",
+      "tags": ["es6", "arrays", "objects"]
+    },
+    {
+      "front": "**What is the difference between `typeof` and `instanceof`?**",
+      "back": "### **`typeof` vs `instanceof`**\n\n* `typeof x` returns a type **string**; safe on undeclared variables (returns `'undefined'`).\n* `x instanceof C` checks the **prototype chain** against a constructor.\n```javascript\ntypeof 1;          // 'number'\ntypeof null;       // 'object' (historic bug)\ntypeof (() => {}); // 'function'\n[] instanceof Array; // true\nnew Date() instanceof Date; // true\n```\n* **Pitfall:** `typeof null` is `'object'`; use `x === null` to test null.",
+      "tags": ["operators", "types", "fundamentals"]
+    },
+    {
+      "front": "**What is the difference between `null` and `undefined`?**",
+      "back": "### **`null` vs `undefined`**\n\n* `undefined` — a variable has been declared but not assigned a value (the language's default).\n* `null` — an intentional 'no value' assigned by the developer.\n```javascript\nlet a;            // undefined\nlet b = null;     // null\ntypeof a;         // 'undefined'\ntypeof b;         // 'object'\na == b;           // true  (loose)\na === b;          // false (strict)\n```\n* **Convention:** use `null` for 'empty by design'; rely on `undefined` for 'not yet set'.",
+      "tags": ["types", "fundamentals", "operators"]
+    },
+    {
+      "front": "**What are template literals and which features do they add?**",
+      "back": "### **Template literals**\n\n* Backtick-delimited strings with multi-line text and `${expression}` interpolation.\n* Tagged templates let a function process the literal parts and values.\n```javascript\nconst name = 'A';\nconst msg = `Hi ${name},\n2 + 2 = ${2 + 2}.`;\n// 'Hi A,\n// 2 + 2 = 4.'\n```\n* **Tip:** no need to escape quotes inside backticks (single/double quotes are literal).",
+      "tags": ["es6", "strings", "fundamentals"]
+    },
+    {
+      "front": "**What is the difference between a TypeScript `interface` and a `type` alias?**",
+      "back": "### **`interface` vs `type`**\n\n* `interface` — describes object shapes only; open for **declaration merging** (re-declaration extends it).\n* `type` — a general alias; can express unions, tuples, primitives, and mapped types.\n```typescript\ninterface User { name: string }\ninterface User { age: number }   // merges -> { name; age }\ntype ID = string | number;\ntype Pair = [string, number];\n```\n* **Convention:** prefer `interface` for extensible object contracts; use `type` for unions and helpers.",
+      "tags": ["typescript", "types", "fundamentals"]
+    },
+    {
+      "front": "**What is a TypeScript *generic* and why use one?**",
+      "back": "### **Generics**\n\n* A generic is a type parameter that lets a function or class preserve the relationship between input and output types.\n```typescript\nfunction first<T>(arr: T[]): T | undefined {\n  return arr[0];\n}\nconst n = first([1, 2, 3]);   // number\nconst s = first(['a', 'b']);  // string\n```\n* **Constraints:** `function len<T extends { length: number }>(x: T): number { return x.length; }`\n* **Benefit:** type safety without duplication — one implementation, precise types per call.",
+      "tags": ["typescript", "generics", "fundamentals"]
+    }
+  ]
 }
-EOF
-
-cat << 'EOF' > netlify.toml
-[build]
-  command = "pnpm build"
-  publish = "dist/flashcard-srs/browser"
-
-[[redirects]]
-  from = "/*"
-  to = "/index.html"
-  status = 200
-EOF
-
-# 11) Atomic + domain-driven folder tree
-mkdir -p src/app/core/models
-mkdir -p src/app/core/srs
-mkdir -p src/app/core/storage
-mkdir -p src/app/core/markdown
-mkdir -p src/app/core/export-import
-mkdir -p src/app/core/util
-mkdir -p src/app/core/store
-mkdir -p src/app/shared/atoms/{button,icon-button,badge,tag,input,textarea,progress-bar,surface,modal,drawer,tooltip,divider,spinner,icon}
-mkdir -p src/app/shared/molecules/{deck-card,card-row,rating-controls,stat-tile,empty-state,search-bar,tag-input,confirm-dialog,shortcut-help}
-mkdir -p src/app/shared/organisms/{app-shell,sidebar-nav,top-bar,study-flashcard,streak-calendar,card-list,deck-grid,card-form,deck-form,session-summary}
-mkdir -p src/app/templates
-mkdir -p src/app/features/dashboard
-mkdir -p src/app/features/decks
-mkdir -p src/app/features/cards
-mkdir -p src/app/features/study
-mkdir -p src/app/features/settings
-mkdir -p src/assets/seed
-
-# 12) Seed deck assets (loaded on first run when storage is empty)
-cat << 'EOF' > src/assets/seed/spanish-basics.json
-{ "deck": { "name": "Spanish Basics", "description": "Starter Spanish vocabulary.", "color": "pastel-rose" }, "cards": [ { "front": "hola", "back": "hello", "tags": ["greeting"] }, { "front": "gracias", "back": "thank you", "tags": ["politeness"] }, { "front": "por favor", "back": "please", "tags": ["politeness"] } ] }
-EOF
-cat << 'EOF' > src/assets/seed/js-trivia.json
-{ "deck": { "name": "JS & TS Trivia", "description": "Core JavaScript and TypeScript concepts.", "color": "pastel-sky" }, "cards": [ { "front": "What is a `closure`?", "back": "A function bundled with references to its surrounding lexical scope.", "tags": ["functions"] }, { "front": "What does `===` check that `==` does not?", "back": "Strict equality also compares **type**, with no coercion.", "tags": ["operators"] } ] }
-EOF
-cat << 'EOF' > src/assets/seed/world-capitals.json
-{ "deck": { "name": "World Capitals", "description": "Country to capital mapping.", "color": "pastel-mint" }, "cards": [ { "front": "Japan", "back": "Tokyo", "tags": ["asia"] }, { "front": "Canada", "back": "Ottawa", "tags": ["americas"] } ] }
-EOF
-cat << 'EOF' > src/assets/seed/cli-commands.json
-{ "deck": { "name": "CLI Commands", "description": "Common shell commands.", "color": "pastel-amber" }, "cards": [ { "front": "How to find files by name recursively?", "back": "`find . -name 'needle.txt'`", "tags": ["find"] } ] }
-EOF
-
-echo "Scaffold complete. Run: pnpm install && pnpm build"
 ```
+
+#### 4.1D `src/assets/seed/cli-commands.json`
+
+```json
+{
+  "deck": {
+    "name": "CLI Commands",
+    "description": "Essential Linux and Bash command-line workflows with flag breakdowns.",
+    "color": "pastel-amber"
+  },
+  "cards": [
+    {
+      "front": "**How do you search for the word `TODO` across all files in the current directory recursively?**",
+      "back": "### **`grep -rnw . -e 'TODO'`** or **`ripgrep` (`rg 'TODO'`)**\n\n* **Flags breakdown:**\n  * `-r` / `-R`: recursive search\n  * `-n`: show line numbers\n  * `-w`: match whole words only\n* **Case-insensitive:** add `-i` (e.g. `grep -rniw . -e 'todo'`).\n* **Faster:** `rg 'TODO'` is recursive and respects `.gitignore` by default.",
+      "tags": ["search", "grep", "bash"]
+    },
+    {
+      "front": "**How do you find files by name recursively?**",
+      "back": "### **`find . -name 'needle.txt'`**\n\n* `.` — start in the current directory (recursively).\n* `-name` — case-sensitive match on the file name; use `-iname` for case-insensitive.\n* **By extension:** `find . -name '*.log'`\n* **Faster alternative:** `fd needle` (ripgret's sibling; ignores `.gitignore` by default).",
+      "tags": ["search", "find", "bash"]
+    },
+    {
+      "front": "**What do the most useful `ls` flags do?**",
+      "back": "### **`ls -lah`**\n\n* `-l` — long listing (permissions, owner, size, date).\n* `-a` — show hidden files (those starting with `.`).\n* `-h` — human-readable sizes (e.g. `4.0K` instead of `4096`).\n* **Sort by size:** `ls -lhS`; **by time:** `ls -lht`.\n* **One-line tip:** `ls -lah` is the everyday 'show me everything readable' combo.",
+      "tags": ["files", "ls", "bash"]
+    },
+    {
+      "front": "**How do you navigate directories and show where you are?**",
+      "back": "### **`cd`** and **`pwd`**\n\n* `cd path` — change into `path`; `cd ..` — up one level; `cd ~` (or just `cd`) — home.\n* `cd -` — jump back to the **previous** directory.\n* `pwd` — print the current working directory (absolute path).\n* **Tip:** `pushd dir` / `popd` keep a stack of directories for scripted navigation.",
+      "tags": ["navigation", "cd", "bash"]
+    },
+    {
+      "front": "**How do file permission symbols like `rwxr-xr-x` map to `chmod`?**",
+      "back": "### **Symbolic permissions with `chmod`**\n\n* Three triplets: **user / group / others**, each `r` (read) `w` (write) `x` (execute).\n* `chmod u+x file` — add execute for the user.\n* `chmod g-w file` — remove write for the group.\n* `chmod o=r file` — set others to read-only.\n* **Full example:** `chmod u=rwx,g=rx,o=rx file` yields `rwxr-xr-x`.",
+      "tags": ["permissions", "chmod", "linux"]
+    },
+    {
+      "front": "**How do you set permissions with a numeric mode like `755`?**",
+      "back": "### **Numeric `chmod`**\n\n* Each digit = user / group / others; `r=4`, `w=2`, `x=1` (sum them).\n* `7` = 4+2+1 = `rwx`; `5` = 4+1 = `r-x`; `0` = no access.\n* `chmod 755 script.sh` -> `rwxr-xr-x` (owner full, others read+execute).\n* `chmod 644 file` -> `rw-r--r--` (typical for regular files).\n* **Recursively:** `chmod -R 755 dir/`.",
+      "tags": ["permissions", "chmod", "linux"]
+    },
+    {
+      "front": "**How do pipes (`|`) and redirects (`>`, `>>`) work?**",
+      "back": "### **Pipes and redirection**\n\n* `|` sends one command's **stdout** to the next command's **stdin**.\n* `>` writes stdout to a file (overwriting); `>>` appends.\n* `2>` redirects **stderr**; `&>` redirects both stdout and stderr.\n```bash\nls -l | grep '.md' > md-files.txt\ncmd 2> errors.log &> all.log\n```\n* **Read input:** `cmd < input.txt` feeds a file into stdin.",
+      "tags": ["pipes", "redirect", "bash"]
+    },
+    {
+      "front": "**How do you inspect and kill running processes?**",
+      "back": "### **`ps`, `kill`, and friends**\n\n* `ps aux` — list all processes (user, pid, cpu, command).\n* `kill <pid>` — send SIGTERM (graceful); `kill -9 <pid>` — SIGKILL (force).\n* `killall node` — kill by **name**.\n* **Live view:** `top` or `htop` for an interactive, updating process table.",
+      "tags": ["processes", "kill", "linux"]
+    },
+    {
+      "front": "**How do you check disk and directory space usage?**",
+      "back": "### **`du` and `df`**\n\n* `df -h` — free space per mounted filesystem (human-readable).\n* `du -sh dir` — total size of `dir` (summarized, human-readable).\n* `du -sh * | sort -h` — sizes of all items here, smallest to largest.\n* **Tip:** `ncdu` is an interactive `du` that makes finding big files easy.",
+      "tags": ["disk", "du", "linux"]
+    },
+    {
+      "front": "**How do you connect to a remote machine over SSH?**",
+      "back": "### **`ssh` basics**\n\n* `ssh user@host` — log in to `host` as `user`.\n* `ssh -p 2222 user@host` — use a non-default port.\n* `ssh -i ~/.ssh/id_ed25519 user@host` — use a specific private key.\n* **Copy files:** `scp file.txt user@host:/path/` (or `rsync -avz src/ user@host:dest/`).",
+      "tags": ["ssh", "network", "remote"]
+    },
+    {
+      "front": "**How do you create and extract a `tar` archive?**",
+      "back": "### **`tar` create / extract**\n\n* **Create gzip:** `tar -czvf archive.tar.gz dir/`\n* **Extract gzip:** `tar -xzvf archive.tar.gz`\n* **Flags:** `c` create, `x` extract, `z` gzip, `v` verbose, `f` file name.\n* **List without extracting:** `tar -tzvf archive.tar.gz`.",
+      "tags": ["archive", "tar", "bash"]
+    },
+    {
+      "front": "**How do you make an HTTP request from the command line?**",
+      "back": "### **`curl` basics**\n\n* `curl https://api.example.com` — GET and print the body.\n* `curl -X POST -d 'a=1&b=2' URL` — POST form data.\n* `curl -H 'Content-Type: application/json' -d '{\"x\":1}' URL` — POST JSON.\n* **Inspect headers only:** `curl -I URL`. **Follow redirects:** `curl -L URL`.",
+      "tags": ["curl", "http", "network"]
+    },
+    {
+      "front": "**How do you replace text in a file with `sed`?**",
+      "back": "### **`sed` substitution**\n\n* `sed 's/foo/bar/g' file.txt` — print with every `foo` replaced by `bar`.\n* `sed -i 's/foo/bar/g' file.txt` — edit the file **in place**.\n* The trailing `g` replaces **all** matches per line; without it only the first.\n* **Delimiters:** use a different char to avoid escaping slashes: `sed 's#/usr/bin#/opt/bin#g' file`.",
+      "tags": ["sed", "text", "bash"]
+    },
+    {
+      "front": "**How do you print a specific column from a file with `awk`?**",
+      "back": "### **`awk` column printing**\n\n* `awk '{print $2}' file.txt` — print the 2nd whitespace-delimited field of each line.\n* `awk -F',' '{print $1}' file.csv` — use `,` as the field separator.\n* `awk '{sum += $1} END {print sum}' nums.txt` — sum the first column.\n* **Tip:** `$0` is the whole line; `NR` is the line number; `NF` is the field count.",
+      "tags": ["awk", "text", "bash"]
+    },
+    {
+      "front": "**How do you set and export an environment variable in Bash?**",
+      "back": "### **`export` and env vars**\n\n* `export VAR=value` — set `VAR` in the current shell **and** child processes.\n* `VAR=value cmd` — set `VAR` for **one** command only.\n* `printenv VAR` / `echo $VAR` — read it back; `env` lists all.\n* **Persist:** add `export VAR=value` to `~/.bashrc` or `~/.zshrc`.",
+      "tags": ["environment", "export", "bash"]
+    },
+    {
+      "front": "**How do you reuse recent commands with Bash history?**",
+      "back": "### **History and bang expansions**\n\n* `history` — list recent commands by number.\n* `!!` — re-run the previous command (e.g. `sudo !!`).\n* `!n` — re-run command number `n`; `!git` — re-run the last command starting with `git`.\n* **Search:** `Ctrl+R` then type to fuzzy-search history backward.\n* **Tip:** `history -c` clears the current session's history list.",
+      "tags": ["history", "bash", "productivity"]
+    }
+  ]
+}
+```
+
+> **Count check:** spanish 16 + capitals 16 + js 16 + cli 16 = **64** cards. Every
+> `front`/`back` uses only `\n` escapes; quoted phrases use single quotes or
+> backticks; code fences use ```` ```javascript ```` (no backslash classes). Each
+> `tags` array has 2–3 lowercase entries.
 
 ---
 
-## 3. ATOMIC Folder Tree (Domain-Driven)
+### Part 2 — "Reset & Load Starter Decks" in Settings
 
-```
-src/
-  app/
-    app.component.ts            # root <router-outlet> + theme class binding
-    app.config.ts               # provideRouter(routes), providers
-    app.routes.ts               # all routes (lazy, standalone)
-    core/                       # app-wide singletons + pure logic (NO UI)
-      models/                   # domain types (single source of truth)
-        deck.model.ts
-        card.model.ts
-        srs.model.ts
-        session.model.ts
-        settings.model.ts
-        streak.model.ts
-      srs/
-        scheduler.ts            # Scheduler interface
-        sm2.scheduler.ts        # SM-2 implementation
-        leitner.scheduler.ts    # Leitner box implementation
-        scheduler.factory.ts    # select algo by settings
-        due-queue.ts            # "due today" filter + ordering
-      storage/
-        storage.service.ts      # StorageService abstraction (localStorage)
-        storage.keys.ts         # central key constants
-        seed.loader.ts          # first-run seed injection
-      markdown/
-        markdown.service.ts     # marked -> DOMPurify -> Prism
-      export-import/
-        json.exporter.ts
-        csv.exporter.ts
-        json.importer.ts
-        csv.importer.ts
-        schema.validator.ts     # validate imported payloads
-      store/                    # signals-based stores
-        deck.store.ts
-        card.store.ts
-        session.store.ts
-        streak.store.ts
-        settings.store.ts
-      util/
-        date.util.ts            # startOfDay, addDays, isSameDay (Intl where relevant)
-        id.util.ts              # crypto.randomUUID wrapper
-        clamp.util.ts
-    shared/                     # GLOBALLY reusable, feature-agnostic UI
-      atoms/                    # single-purpose primitives
-        button/ icon-button/ badge/ tag/ input/ textarea/
-        progress-bar/ surface/ modal/ drawer/ tooltip/ divider/ spinner/ icon/
-      molecules/                # 2+ atoms, small composites
-        deck-card/ card-row/ rating-controls/ stat-tile/ empty-state/
-        search-bar/ tag-input/ confirm-dialog/ shortcut-help/
-      organisms/                # complex composed sections
-        app-shell/ sidebar-nav/ top-bar/ study-flashcard/
-        streak-calendar/ card-list/ deck-grid/ card-form/ deck-form/ session-summary/
-    templates/                  # page layout templates (compose organisms + <router-outlet>)
-      default-layout.template.ts
-    features/                   # domain feature pages (top of atomic tree = pages)
-      dashboard/dashboard.page.ts
-      decks/decks-list.page.ts
-      decks/deck-detail.page.ts
-      cards/card-form.page.ts
-      study/study-session.page.ts
-      settings/settings.page.ts
-  assets/seed/*.json            # starter decks
-  styles.css                    # Tailwind v4 + tokens (written by scaffold)
-  index.html
-```
+#### 4.2A `src/app/core/storage/storage.service.ts` — add `clear()`
 
-**Separation rule:** `shared/atoms` and `shared/molecules` contain zero feature/domain imports. `shared/organisms` may import `core/store` and `core/models` but never a `features/*` page. `features/*` pages compose organisms + stores. `templates/` wire the shell.
-
----
-
-## 4. Responsive Design Plan (Non-Negotiable)
-
-### 4.1 Breakpoint strategy (mobile-first)
-
-Tailwind v4 defaults are reused; one custom breakpoint added:
-
-- `base` = mobile, target viewport **375px** (iPhone SE width).
-- `sm` = 640px (large phone / small tablet portrait)
-- `md` = 768px (tablet)
-- `lg` = 1024px (small laptop) — **sidebar becomes persistent**
-- `xl` = 1280px+ (desktop) — **multi-column grids unlocked**
-- `xs` = 375px (custom, added via `--breakpoint-xs` in `@theme`) — used only for rare fine-tuning.
-
-CSS is written mobile-first: base styles target 375px; `sm:`/`md:`/`lg:`/`xl:` utilities layer up. No desktop-only components "fixed later."
-
-### 4.2 Global rules applied everywhere
-
-- Tap targets: every `<button>`, nav item, rating key, and icon-only button has `min-h-[44px] min-w-[44px]` (or explicit padding yielding >=44px square hit area).
-- Text: card/answer content uses `break-words overflow-wrap-anywhere`; deck titles use `truncate` with a `title` attribute for the full text.
-- Flex children that hold text get `min-w-0` so truncation works.
-- `touch-action: manipulation` on interactive controls (no double-tap zoom delay).
-- `overscroll-behavior: contain` on modals/drawers.
-- Images: explicit `width`/`height`; decorative SVGs `aria-hidden="true"`.
-- Focus: `focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none` on all interactive elements; never bare `outline-none`.
-- Tables: never horizontal-scroll on mobile — they convert to stacked cards (see 4.3).
-
-### 4.3 Per-component responsive checkpoints (what must be true at 375px)
-
-| Component                 | Mobile (375px) behavior                                                                                                                                                         | Desktop (1280px+) behavior                                                           | 375px checkpoint                                                             |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
-| `AppShell` + `SidebarNav` | Hamburger button in `TopBar` opens a slide-in **drawer** (focus trap, Esc closes, backdrop, `overscroll-behavior: contain`). Nav links stack vertically, full-width, 44px tall. | Persistent left sidebar (fixed width 248px), content area max-width 1280px centered. | Drawer opens/closes; focus trapped; Esc + backdrop close; no layout shift.   |
-| `TopBar`                  | Streak badge + "Due today" badge compact (icon + number); app title truncated. Page actions collapse into an overflow menu.                                                     | Full labels; streak + due badges inline with app title and global search.            | Badges wrap, no overflow; tap targets 44px.                                  |
-| `DeckGrid`                | `grid-cols-1`.                                                                                                                                                                  | `sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4`.                                      | Single column; cards full width; deck name truncates; menu button reachable. |
-| `DeckCard`                | Stacked rows: name, due count, last-studied; actions in a row.                                                                                                                  | Same card, more breathing room; hover state (not required on touch).                 | Long deck names truncate with tooltip; progress bar visible.                 |
-| `CardList` (deck detail)  | **Table -> cards**: each card becomes a stacked card with front preview (line-clamp-2), tags, due date, ease, and an actions row. Sort/filter bar becomes a wrapping flex.      | Real `<table>` with columns: Front                                                   | Tags                                                                         | Due                                                                             | Ease | State | Actions; `overflow-x-auto` only as safety. | No horizontal scroll; every action is a 44px button; empty state renders for 0 cards. |
-| `StudyFlashcard`          | Full-width card, height ~60vh; rating buttons in a **2x2 grid**, each 44px min, full-width. Progress bar pinned to top.                                                         | Card centered, max-width 640px, ~50vh; rating buttons in a single row of 4.          | Card flips; buttons reachable with thumb; text wraps; no clipping.           |
-| `RatingControls`          | 2x2 grid, labels visible, color-coded.                                                                                                                                          | Single row, labels + shortcuts (1/2/3/4) shown.                                      | Each button 44px; color contrast sufficient in both themes.                  |
-| `StreakCalendar`          | Horizontal scroll strip of last 30 days with lock direction; current day highlighted.                                                                                           | Full 7-column month grid + 30-day strip.                                             | Scrolls horizontally without page scroll; tap a day for its count.           |
-| `StatTile` (dashboard)    | `grid-cols-2` (2 per row).                                                                                                                                                      | `lg:grid-cols-4`.                                                                    | Numbers use `tabular-nums`; labels wrap; tiles equal height.                 |
-| `CardForm` / `DeckForm`   | Single column; full-width inputs; Markdown preview below editor (stacked).                                                                                                      | Two-column editor                                                                    | preview side-by-side at `lg:`.                                               | Labels associated; inputs 44px tall; tag input wraps; submit button full-width. |
-| `Modal` / `ConfirmDialog` | Full-screen sheet (bottom or full), `overscroll-behavior: contain`, single primary action.                                                                                      | Centered dialog, max-width 480px, backdrop.                                          | Focus trapped; Esc closes; body scroll locked; first focusable focused.      |
-| `SearchBar`               | Full-width, sticky below `TopBar`.                                                                                                                                              | Inline in `TopBar` (max-width 320px).                                                | Input has label/aria-label; `autocomplete="off"`; 44px tall.                 |
-| `SessionSummary`          | Single column, stat tiles 2-wide, "Study again" + "Back to deck" full-width.                                                                                                    | Centered card, tiles 4-wide, actions inline.                                         | All numbers `tabular-nums`; buttons 44px.                                    |
-| `SettingsPage`            | Single column sections; import/export buttons full-width.                                                                                                                       | Two-column: settings left, data/tools right.                                         | Theme toggle 44px; file input reachable; export download works.              |
-
-### 4.4 Responsive verification gate (per phase)
-
-Before a phase commit is allowed, the builder must (mentally or via dev tools at 375px and 1280px) confirm: nav collapses, grids stack, tables become cards, tap targets >=44px, text wraps (no overflow), modals become sheets, focus rings visible. Any failure blocks the commit.
-
----
-
-## 5. SRS Engine Design
-
-### 5.1 Types (`core/models/srs.model.ts`)
-
-```ts
-export type Grade = 'again' | 'hard' | 'good' | 'easy';
-export type SrsAlgo = 'sm2' | 'leitner';
-export type CardState = 'new' | 'learning' | 'review' | 'relearning';
-
-export interface SrsState {
-  algo: SrsAlgo;
-  state: CardState;
-  ease: number; // SM-2 ease factor (>=1.3)
-  intervalDays: number; // current scheduled interval
-  reps: number; // successful repetitions
-  lapses: number; // times forgotten
-  box: number; // Leitner box 1..5 (0 when using sm2)
-  due: string; // ISO date (start-of-day)
-  lastReviewed: string | null;
-}
-
-export interface Scheduler {
-  readonly algo: SrsAlgo;
-  schedule(state: SrsState, grade: Grade, today: Date): SrsState;
-}
-```
-
-### 5.2 SM-2 algorithm (`core/srs/sm2.scheduler.ts`)
-
-UI grade -> SM-2 quality `q`: `again -> 1`, `hard -> 3`, `good -> 4`, `easy -> 5`.
-
-Rules:
-
-1. **Again (q=1, fail):** `reps = 0`, `lapses += 1`, `state = 'relearning'`, `intervalDays = 1` (see again tomorrow; re-queued within the current session as a learning step but next calendar due = today + 1). `ease = clamp(ease - 0.2, 1.3, 3.0)`.
-2. **Passing grades (hard/good/easy):**
-   - `reps === 0`: `intervalDays = 1`, `state = 'learning'`.
-   - `reps === 1`: `intervalDays = 6`, `state = 'review'`.
-   - `reps >= 2`: `intervalDays = round(prevInterval * ease)`, `state = 'review'`.
-   - `reps += 1`.
-3. **Hard modifier:** `intervalDays = max(prevInterval + 1, round(intervalDays * 0.8))`; `ease = clamp(ease - 0.15, 1.3, 3.0)`.
-4. **Easy modifier:** `intervalDays = round(intervalDays * 1.3)`; `ease = clamp(ease + 0.15, 1.3, 3.0)`.
-5. **Good:** standard SM-2 update (no extra modifier); ease adjusted by base formula: `ease = clamp(ease + (0.1 - (5 - q) * (0.08 + (5 - q) * 0.02)), 1.3, 3.0)` with q=4.
-6. `due = startOfDay(today) + intervalDays days` (ISO). `lastReviewed = ISO now`.
-7. `ease` is always clamped to `[1.3, 3.0]`.
-
-All math uses integer days; `due` is stored as a start-of-day ISO so "due today" comparisons are day-granular and timezone-stable.
-
-### 5.3 Leitner algorithm (`core/srs/leitner.scheduler.ts`) — alternative
-
-- 5 boxes. Box `n` interval = `2^(n-1)` days -> box1=1, box2=2, box3=4, box4=8, box5=16.
-- `again`: `box = 1`, `state = 'relearning'`, `intervalDays = 1`.
-- `hard`: stay in same box (or drop one if box>1), `intervalDays = current box interval`.
-- `good`: `box = min(box + 1, 5)`, `intervalDays = 2^(box-1)`.
-- `easy`: `box = min(box + 2, 5)`, `intervalDays = 2^(box-1)`.
-- `due` computed same way as SM-2.
-- `ease` unused (kept at 2.5 for schema compatibility).
-
-### 5.4 Auto-queue / "due today" (`core/srs/due-queue.ts`)
-
-- A card is **due** when `startOfDay(parse(due)) <= startOfDay(today)`.
-- Queue order: `state === 'new'` first (up to a configurable daily new-card limit, default 20), then `relearning`, then `review` ordered by `due` ascending (oldest first), tie-broken by `lapses` descending.
-- `buildDueQueue(cards: Card[], today: Date, opts: { newPerDay: number }): Card[]`.
-- The study session pops from this queue; "Again" cards are pushed to the back of the in-session queue (not re-scheduled until the session rates them good/easy/hard).
-
-### 5.5 Storage schema types (`core/models/`)
-
-```ts
-export type DeckColor =
-  'pastel-rose' | 'pastel-amber' | 'pastel-sky' | 'pastel-mint' | 'pastel-lavender';
-
-export interface Deck {
-  id: string;
-  name: string;
-  description: string;
-  color: DeckColor;
-  tags: string[];
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface Card {
-  id: string;
-  deckId: string;
-  front: string; // markdown
-  back: string; // markdown
-  tags: string[];
-  srs: SrsState;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface SessionReview {
-  cardId: string;
-  grade: Grade;
-  ts: string;
-}
-export interface SessionLog {
-  id: string;
-  deckId: string | null;
-  startedAt: string;
-  endedAt: string | null;
-  reviews: SessionReview[];
-  cardsDue: number;
-  cardsDone: number;
-}
-
-export interface Settings {
-  theme: 'light' | 'dark' | 'system';
-  dailyGoal: number; // target reviews/day
-  newPerDay: number;
-  defaultAlgo: SrsAlgo;
-  keyboardShortcuts: boolean;
-}
-
-export interface StreakHistory {
-  date: string;
-  reviewed: number;
-} // date = start-of-day ISO
-export interface Streak {
-  current: number; // consecutive days
-  longest: number;
-  lastStudyDate: string | null;
-  history: StreakHistory[]; // rolling 365
-}
-```
-
----
-
-## 6. State Management (Signals-Based Stores)
-
-Each store is an `@Injectable({ providedIn: 'root' })` service using Angular Signals. No NgRx. State is the single source of truth for the UI; persistence is wired via `effect()` in each store calling `StorageService` (browser-only guard).
-
-### 6.1 `deckStore`
-
-```ts
-@Injectable({ providedIn: 'root' })
-export class DeckStore {
-  private readonly _decks = signal<Deck[]>([]);
-  readonly decks = this._decks.asReadonly();
-  readonly deckCount = computed(() => this._decks().length);
-  readonly deckById = (id: string) => computed(() => this._decks().find((d) => d.id === id));
-
-  add(input: DeckInput): Deck; // generates id + timestamps
-  update(id: string, patch: Partial<DeckInput>): void;
-  remove(id: string): void; // also cascades via cardStore
-  hydrate(decks: Deck[]): void; // from storage/seed
-}
-```
-
-### 6.2 `cardStore`
-
-```ts
-@Injectable({ providedIn: 'root' })
-export class CardStore {
-  private readonly _cards = signal<Card[]>([]);
-  readonly cards = this._cards.asReadonly();
-  readonly byDeck = (deckId: string) =>
-    computed(() => this._cards().filter((c) => c.deckId === deckId));
-  readonly dueCount = (today: Date) =>
-    computed(() => this._cards().filter((c) => isDue(c.srs.due, today)).length);
-  readonly dueByDeck = (deckId: string, today: Date) => computed(/* ... */);
-  readonly allTags = computed(() => [...new Set(this._cards().flatMap((c) => c.tags))].sort());
-
-  add(input: CardInput): Card;
-  update(id: string, patch: Partial<CardInput>): void;
-  remove(id: string): void;
-  removeByDeck(deckId: string): void; // cascade on deck delete
-  applyReview(card: Card, grade: Grade, today: Date): Card; // returns updated, writes back
-  hydrate(cards: Card[]): void;
-}
-```
-
-### 6.3 `sessionStore`
-
-```ts
-export interface SessionState {
-  status: 'idle' | 'active' | 'done';
-  deckId: string | null;
-  queue: string[];            // card ids remaining
-  currentId: string | null;
-  revealed: boolean;          // answer shown
-  reviews: SessionReview[];
-  startedAt: string | null;
-}
-
-@Injectable({ providedIn: 'root' })
-export class SessionStore {
-  private readonly _state = signal<SessionState>(initialSessionState);
-  readonly state = this._state.asReadonly();
-  readonly current = computed(() => /* card by currentId */);
-  readonly progress = computed(() => /* done / total */);
-  readonly isFlipped = computed(() => this._state().revealed);
-
-  start(deckId: string | null, today: Date): void;   // builds queue via dueQueue + cardStore
-  reveal(): void;                                     // Space / Enter
-  rate(grade: Grade, today: Date): void;              // applies SM-2/Leitner, advances, maybe finishes
-  next(): void;                                       // skip (N)
-  finish(): SessionLog;                               // writes sessionLog + updates streakStore
-  abort(): void;
-}
-```
-
-### 6.4 `streakStore`
-
-```ts
-@Injectable({ providedIn: 'root' })
-export class StreakStore {
-  private readonly _streak = signal<Streak>(emptyStreak);
-  readonly streak = this._streak.asReadonly();
-  readonly dueTodayBadge = computed(() => /* count from history[today] */);
-  recordReviewDay(today: Date): void;   // called by sessionStore.finish; updates current/longest/history
-  hydrate(s: Streak): void;
-}
-```
-
-### 6.5 `settingsStore`
-
-```ts
-@Injectable({ providedIn: 'root' })
-export class SettingsStore {
-  private readonly _settings = signal<Settings>(defaultSettings);
-  readonly settings = this._settings.asReadonly();
-  readonly resolvedTheme = computed<'light' | 'dark'>(() => {
-    const s = this._settings().theme;
-    if (s !== 'system') return s;
-    return typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-color-scheme: dark)').matches
-      ? 'dark'
-      : 'light';
-  });
-  setTheme(t: Settings['theme']): void;
-  update(patch: Partial<Settings>): void;
-  hydrate(s: Settings): void;
-}
-```
-
-The root `AppComponent` binds `.dark` to `<html>` via an `effect()` reading `settingsStore.resolvedTheme()`, sets `<meta name="theme-color">`, and sets `color-scheme`. Theme preference is persisted by `settingsStore`'s own `effect()`.
-
----
-
-## 7. Storage Layer
-
-### 7.1 localStorage vs IndexedDB — decision: **localStorage + JSON behind `StorageService`**
-
-- **Why localStorage:** A personal flashcard set is small (cards are ~1–2KB each; 10k cards ~15MB worst case, typical use <1MB). localStorage's ~5MB ceiling covers realistic usage; the API is synchronous so stores read/write without async plumbing; no schema migration framework needed; trivially inspectable in DevTools.
-- **Why not IndexedDB now:** Async lifecycle complicates signal hydration and seed-on-first-run; overkill for the data shape. The `StorageService` interface below is the only seam — swapping to IndexedDB later means one implementation change, zero store edits.
-- **Mitigations:** JSON.stringify lazily; wrap all access in try/catch (quota / private mode) and surface a user-visible error via an `aria-live` toast; never block the study session on a failed write (queue a retry).
-
-### 7.2 `StorageService` abstraction (`core/storage/storage.service.ts`)
+Add `clear(): void;` to the `StorageService` interface (after `exportAll`):
 
 ```ts
 export interface StorageService {
   get<T>(key: string, fallback: T): T;
-  set<T>(key: string, value: T): void; // throws on quota; caller catches
+  set<T>(key: string, value: T): void;
   remove(key: string): void;
   has(key: string): boolean;
-  exportAll(): Record<string, unknown>; // snapshot for backup
-}
-@Injectable({ providedIn: 'root' })
-export class LocalStorageService implements StorageService {
-  /* ... */
+  exportAll(): Record<string, unknown>;
+  clear(): void; // remove every app-managed key (scoped, not localStorage.clear())
 }
 ```
 
-Keys centralized in `storage.keys.ts`: `decks`, `cards`, `sessions`, `streak`, `settings`, `seeded` (boolean flag).
+Implement in `LocalStorageService` (mirrors `exportAll`'s iteration):
 
-### 7.3 Persistence wiring
+```ts
+  clear(): void {
+    if (!this.storage) {
+      return;
+    }
+    for (const key of Object.values(STORAGE_KEYS)) {
+      this.storage.removeItem(key);
+    }
+  }
+```
 
-Each store runs `effect(() => this.storage.set(KEY, this._x()))` inside its constructor (Angular injection context). A `bootstrapApp` factory calls `StorageService.has('seeded')`; if false, `SeedLoader` injects the four seed JSON files (via `import` or `fetch('assets/seed/...')`), maps them to `Deck`/`Card` with fresh ids and default `SrsState` (new card: `state:'new'`, `ease:2.5`, `intervalDays:0`, `box:1`, `due: today`), hydrates stores, and sets `seeded=true`.
+(`STORAGE_KEYS` is already imported at the top of the file — no new import.)
 
-### 7.4 Default new-card `SrsState`
+#### 4.2B `src/app/features/settings/settings.page.ts` — reset button + handler
 
-`{ algo: settings.defaultAlgo, state:'new', ease:2.5, intervalDays:0, reps:0, lapses:0, box:1, due: todayISO, lastReviewed:null }`.
+**Imports to add** (top of file, with the other `core/store` imports):
 
-### 7.5 Import / export utilities (`core/export-import/`)
+```ts
+import { BootstrapService } from '../../core/store/bootstrap.service';
+import { LocalStorageService } from '../../core/storage/storage.service';
+```
 
-- **JSON export:** `{ version: 1, exportedAt, decks: Deck[], cards: Card[] }` -> `Blob` -> download `flashcard-srs-export-YYYY-MM-DD.json`.
-- **CSV export:** one row per card — columns `deckId,deckName,front,back,tags(pipe-joined),state,ease,intervalDays,reps,lapses,due,lastReviewed`. Quote/escape per RFC 4180.
-- **JSON import:** parse -> `schemaValidator` (structural + types) -> merge strategy prompt (replace / merge by id / add as new) -> hydrate stores -> persist.
-- **CSV import:** parse (handle quoted fields) -> require a deck target (or `deckName` column) -> minimal required columns `front,back` -> default `SrsState` for new cards.
-- **Validation:** reject payloads missing required fields or with wrong types; never inject unvalidated data; show inline errors next to the file input and focus the first error.
+**Injections to add** in the class body (next to the existing `deckStore`/`cardStore`):
+
+```ts
+  private readonly storage = inject(LocalStorageService);
+  private readonly bootstrap = inject(BootstrapService);
+```
+
+**Template — add a "Starter decks" section inside the `@case ('data')` block.**
+Insert this immediately **after** the existing Export buttons `<div>` (the one
+containing "Export JSON" / "Export CSV") and **before** the `<app-divider
+class="my-4" />` that precedes the import section, so the data tab reads:
+exports → divider → starter decks → divider → import. Concretely, add a new
+divider + section right after the closing `</div>` of the export `<div>`:
+
+```html
+            <app-divider class="my-4" />
+
+            <div>
+              <span class="text-fg mb-1.5 block text-sm font-medium">Starter decks</span>
+              <p class="text-fg-muted mb-3 text-sm">
+                Clear all your decks, cards, sessions, and settings, then reload the four
+                built-in starter decks. This cannot be undone.
+              </p>
+              <app-button
+                variant="danger"
+                leadingIcon="trash"
+                (clicked)="resetAndLoadStarterDecks()"
+              >
+                Reset &amp; Load Starter Decks
+              </app-button>
+            </div>
+```
+
+(`trash` is an existing `IconName`; `&amp;` renders `&` in the button label. The
+`role="status"` outcome box already lives below in the same `@case`, so the
+confirmation message reuses it — no new markup for feedback.)
+
+**Handler — add this method** alongside `exportJson()`/`exportCsv()`:
+
+```ts
+  protected resetAndLoadStarterDecks(): void {
+    this.storage.clear();
+    this.bootstrap.initialize();
+    this.reportOutcome(
+      `Reset complete. Loaded ${this.deckStore.decks().length} starter deck(s) and ${this.cardStore.cards().length} card(s).`,
+      false,
+    );
+  }
+```
+
+**Why this restores `seeded`:** `storage.clear()` removes every app key
+including `flashcard-srs.seeded`; `bootstrap.initialize()` sees `has(seeded)`
+is false, so it runs the full seed → hydrate `DeckStore`/`CardStore` →
+`storage.set(STORAGE_KEYS.seeded, true)` flow. The deck/card stores' persist
+effects then re-write the hydrated data. No `STORAGE_KEYS` import is needed in
+the page; no duplicated seed logic.
+
+#### 4.2C `src/app/core/storage/storage.service.spec.ts` — add `clear()` test
+
+Append inside the `describe('LocalStorageService', ...)` block:
+
+```ts
+  it('clears all app-managed keys but leaves unrelated keys untouched', () => {
+    service.set(STORAGE_KEYS.decks, [{ id: 'd1' }]);
+    service.set(STORAGE_KEYS.cards, [{ id: 'c1' }]);
+    service.set(STORAGE_KEYS.seeded, true);
+    window.localStorage.setItem('someone-else-key', 'keep-me');
+
+    service.clear();
+
+    for (const key of Object.values(STORAGE_KEYS)) {
+      expect(service.has(key)).toBe(false);
+    }
+    expect(window.localStorage.getItem('someone-else-key')).toBe('keep-me');
+  });
+```
+
+(`STORAGE_KEYS` is already imported in the spec; `Object` is a global.)
+
+#### 4.2D `src/app/features/settings/settings.page.spec.ts` — add reset test
+
+Append inside the existing `describe('SettingsPage data tools', ...)` block:
+
+```ts
+  it('resets storage and reloads the four starter decks with seeded flag set', async () => {
+    const user = userEvent.setup();
+    await render(SettingsPage);
+
+    const deckStore = TestBed.inject(DeckStore);
+    const cardStore = TestBed.inject(CardStore);
+    // Pre-populate with user data to prove it is wiped.
+    deckStore.add({ name: 'My Deck', description: '', color: 'pastel-lavender', tags: [] });
+    cardStore.add({ deckId: deckStore.decks()[0].id, front: 'q', back: 'a', tags: [] });
+    await TestBed.flushEffects();
+
+    await user.click(screen.getByRole('tab', { name: 'Data & tools' }));
+    await user.click(screen.getByRole('button', { name: /Reset & Load Starter Decks/ }));
+
+    expect(deckStore.decks()).toHaveLength(4);
+    expect(cardStore.cards()).toHaveLength(64);
+    expect(window.localStorage.getItem('flashcard-srs.seeded')).not.toBeNull();
+    expect(screen.getByRole('status').textContent).toContain('Reset complete');
+  });
+```
+
+> The button label contains `&` rendered as `&`; a regex `/Reset & Load Starter
+> Decks/` matches it via testing-library's accessible-name matcher.
 
 ---
 
-## 8. Routing & Pages (`app.routes.ts`)
+### Part 3 — Practice / Study flow polish
 
-All routes are lazy-loaded standalone pages. The router uses `provideRouter(routes, withComponentInputBinding())` so `:id` route params bind to component `@Input()`s.
+#### 4.3A `src/app/core/store/session.store.ts` — `forceAllCards` param
 
-| Path                       | Page                       | Composes                                                                                                 | URL state to sync                       |
-| -------------------------- | -------------------------- | -------------------------------------------------------------------------------------------------------- | --------------------------------------- |
-| ``                         | redirect -> `/dashboard`   | —                                                                                                        | —                                       |
-| `/dashboard`               | `DashboardPage`            | `TopBar`, `StatTile`(x4), `StreakCalendar`, "Due today" `DeckCard` list, CTA to study                    | —                                       |
-| `/decks`                   | `DecksListPage`            | `SearchBar`, `DeckGrid`/`DeckCard`, new-deck `Modal`/`DeckForm`                                          | `?q=` search, `?sort=name\|recent\|due` |
-| `/decks/:id`               | `DeckDetailPage`           | `DeckCard` header, `SearchBar` + tag filter, `CardList` (table/cards), "Study" button, "Add card" button | `?q=`, `?tag=`, `?sort=`                |
-| `/decks/:id/study`         | `StudySessionPage`         | `StudyFlashcard`, `RatingControls`, `ProgressBar`, `SessionSummary` (on done)                            | transient (not deep-linked)             |
-| `/decks/:id/cards/new`     | `CardFormPage`             | `CardForm` (front/back markdown editor + preview, tag input)                                             | —                                       |
-| `/decks/:id/cards/:cardId` | `CardFormPage` (edit mode) | same `CardForm` prefilled                                                                                | —                                       |
-| `/settings`                | `SettingsPage`             | theme toggle, daily goal + new-per-day inputs, algo select, shortcuts help, import/export buttons        | `?tab=appearance\|data\|shortcuts`      |
-| `**`                       | `NotFoundPage` (inline)    | empty-state + link to `/dashboard`                                                                       | —                                       |
+**Add a comparator function** at module scope (next to the existing private
+helpers, e.g. just above the `@Injectable` line or just below the imports):
 
-`DefaultLayoutTemplate` wraps `AppShell` (sidebar/drawer + topbar) with `<router-outlet>`. The study route renders **outside** the shell (full-bleed) via a layout-less route + `:host { display:block }` full-height — recommended for focus.
-
----
-
-## 9. Dark / Light Mode Theming
-
-- **Strategy:** Tailwind v4 class strategy via `@custom-variant dark (&:where(.dark, .dark *));` (set in `styles.css`). The `.dark` class is toggled on `<html>` by `AppComponent` via an `effect()` over `settingsStore.resolvedTheme()`.
-- **Token approach:** Core surfaces (`surface`, `surface-muted`, `border`, `fg`, `fg-muted`, `accent`, `accent-muted`) are CSS variables re-declared under `.dark`. Components use semantic utilities (`bg-surface`, `text-fg`, `border-border`, `text-fg-muted`, `bg-accent text-accent-fg`) so they auto-adapt without sprinkling `dark:` everywhere. Pastel category colors and rating colors are theme-stable (slightly darker in dark mode if contrast requires).
-- **Persisted preference:** `settingsStore.settings.theme` in `light | dark | system`. Default `system`. Persisted via `StorageService`.
-- **OS integration:** In dark mode set `color-scheme: dark` on `<html>` (fixes native scrollbars, form controls, `<select>`). Update `<meta name="theme-color">` to match page background via a DOM write in `AppComponent` effect. Native `<select>` gets explicit `background-color` + `color` (Windows dark mode fix).
-- **No gradients, no glow:** flat fills only; borders are 1px solid `border`; shadows are optional and very subtle (`shadow-sm`) or none.
-
----
-
-## 10. Markdown Rendering & Sanitization
-
-- **Library:** `marked@18` (parse) + `DOMPurify@3` (sanitize) + `prismjs@1.30` (code highlight).
-- **Service** `MarkdownService.toHtml(markdown: string): string`:
-  1. `marked.parse(md, { gfm: true, breaks: true })` -> HTML string.
-  2. `DOMPurify.sanitize(html, { USE_PROFILES: { html: true } })` -> safe HTML. (DOMPurify 3 ships types; no `@types/dompurify` needed.)
-  3. Return sanitized HTML.
-- **Highlighting:** Render sanitized HTML into the DOM via `[innerHTML]` (Angular sanitizes again, but our pre-sanitized string is already safe), then in `ngAfterViewInit` run `Prism.highlightAllUnder(el)` on the rendered container. Prism only adds `<span class="...">` wrappers — no scripts — so this is safe. (Do not run Prism before sanitize on a raw string.)
-- **Angular `[innerHTML]` caveat:** Angular's built-in sanitizer may strip Prism's class attributes if they look suspicious; to keep code block classes, render through a custom `DomSanitizer.bypassSecurityTrustHtml` **only** because the content was already DOMPurify-sanitized. Justify with a code comment.
-- **Pipe:** Expose `| appMarkdown` (pure pipe) for simple cases; prefer the `MarkdownRenderer` directive/component for Prism highlighting.
-- **Empty handling:** empty/whitespace input -> render an empty-state placeholder, never a broken block.
-
----
-
-## 11. 3D Card Flip
-
-CSS-only transform approach (no JS animation libs):
-
-```css
-.flip-scene {
-  perspective: 1200px;
-}
-.flip-card {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  transform-style: preserve-3d;
-  transition: transform 600ms cubic-bezier(0.4, 0, 0.2, 1); /* explicit property */
-}
-.flip-card.is-flipped {
-  transform: rotateY(180deg);
-}
-.flip-face {
-  position: absolute;
-  inset: 0;
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
-  display: flex;
-  flex-direction: column;
-}
-.flip-back {
-  transform: rotateY(180deg);
+```ts
+/** Deterministic ordering for practice mode: due date ascending, then createdAt ascending. */
+function byPracticeOrder(a: Card, b: Card): number {
+  const dueCompare = a.srs.due.localeCompare(b.srs.due);
+  if (dueCompare !== 0) {
+    return dueCompare;
+  }
+  return a.createdAt.localeCompare(b.createdAt);
 }
 ```
 
-- Only `transform` is animated (compositor-friendly). No `transition: all`.
-- `transform-origin: center`.
-- **Accessibility:**
-  - The card is a `<button>`/region with `role="button"`, `tabindex="0"`, `aria-label="Flashcard — press Space to reveal the answer"`. When flipped, `aria-label` updates to "Answer revealed — use 1/2/3/4 to rate".
-  - The back face carries `aria-hidden="true"` until flipped; once flipped the front becomes `aria-hidden="true"` so screen readers announce the answer.
-  - An `aria-live="polite"` region announces the current side ("Question" / "Answer").
-  - **Reduced motion:** the `@media (prefers-reduced-motion: reduce)` block in `styles.css` collapses the 3D rotation to an instant content swap (no transform, no transition) — required by guidelines.
-  - The flip is **interruptible**: pressing Space again (or a rating key) responds immediately; the transition does not block input.
+(`Card` is already imported as a type at the top of the file.)
 
----
+**Change the `start` signature and body** from:
 
-## 12. Keyboard Shortcuts & Focus Management
+```ts
+  start(deckId: string | null, today: Date): void {
+    this._history.set([]);
+    const cards = deckId === null ? this.cardStore.cards() : this.cardStore.getCardsByDeck(deckId);
+    const queue = buildDueQueue(cards, today, {
+      newPerDay: this.settingsStore.settings().newPerDay,
+    });
+    const ids = queue.map((c) => c.id);
+```
 
-| Shortcut          | Context                    | Action                                      |
-| ----------------- | -------------------------- | ------------------------------------------- |
-| `Space` / `Enter` | Study session              | Flip card (reveal answer)                   |
-| `1`               | Study (after flip)         | Again                                       |
-| `2`               | Study (after flip)         | Hard                                        |
-| `3`               | Study (after flip)         | Good                                        |
-| `4`               | Study (after flip)         | Easy                                        |
-| `N`               | Study                      | Skip / next card (without rating)           |
-| `Esc`             | Study / modal / drawer     | Exit session (with confirm) / close overlay |
-| `/`               | Decks list / deck detail   | Focus search input                          |
-| `D`               | Global (when not in input) | Toggle dark/light                           |
-| `?`               | Global                     | Open shortcuts help modal                   |
-| `B`               | Study (done)               | Back to deck                                |
+to:
 
-- Shortcuts are disabled while focus is in a `<input>`/`<textarea>`/`[contenteditable]` (except `Esc`).
-- **Focus management:** on study start, focus the flashcard. On flip, move focus to the `RatingControls` group (focus "Good" by default — the most common rating). On session done, focus the summary's primary action. On opening a modal/drawer, focus first interactive; trap focus; restore focus to trigger on close.
-- A `ShortcutHelp` modal lists all bindings; togglable with `?` and from Settings.
-- `settingsStore.keyboardShortcuts` toggles the whole system (a11y consideration for users who rely on keys for other purposes).
+```ts
+  start(deckId: string | null, today: Date, forceAllCards = false): void {
+    this._history.set([]);
+    const cards = deckId === null ? this.cardStore.cards() : this.cardStore.getCardsByDeck(deckId);
+    const queue = forceAllCards
+      ? [...cards].sort(byPracticeOrder)
+      : buildDueQueue(cards, today, {
+          newPerDay: this.settingsStore.settings().newPerDay,
+        });
+    const ids = queue.map((c) => c.id);
+```
 
----
+The rest of `start()` (the `this._state.set({ ... })` with `cardsDue: ids.length`
+and `status: ids.length === 0 ? 'done' : 'active'`) is **unchanged** — so
+`cardsDue` automatically equals the full queue length in practice mode, and
+`progress` works without modification.
 
-## 13. Build & Verify, Commit Discipline
+**Behavior contract:**
+- `forceAllCards === false` (default): identical to today. All 14 existing spec
+  calls and the study page call keep working with 2 args.
+- `forceAllCards === true`: queue = all cards in scope (deck's cards, or every
+  card when `deckId === null`), ignoring due dates and `newPerDay`; ordered by
+  `srs.due` ascending then `createdAt` ascending; `cardsDue` = full count.
 
-- **Install:** `pnpm install`
-- **Build (production):** `pnpm build` (`ng build`) — must exit 0 with no TODO/placeholder markers.
-- **Test:** `pnpm test` (`vitest run`) — SRS engine + stores + import/export validators must pass. Coverage target: `core/srs/**` and `core/export-import/**` >= 90%.
-- **Lint:** `pnpm lint` (`ng lint`) — zero errors.
-- **Format check:** `pnpm format:check` — zero diffs (run `pnpm format` to fix).
-- **Zero-placeholder rule:** no `// TODO`, no `// ... rest of code`, no `console.log` in committed code. SOLID, fully typed, no `any` (use `unknown` + type guards where needed).
-- **Commit discipline:** after each phase passes its verify gate, `git init` (Phase 0) then `git add` + `git commit` using Conventional Commits. **Never `git push`.** One logical change per commit.
-- **Responsive gate:** each phase commit must pass the 375px/1280px checkpoints listed in section 4.
+#### 4.3B `src/app/core/store/session.store.spec.ts` — add `forceAllCards` tests
 
----
+Append inside `describe('SessionStore', ...)`:
 
-## 14. Deployment (Vercel / Netlify)
+```ts
+  it('forceAllCards builds the queue from every card, ignoring due dates and newPerDay', () => {
+    const store = TestBed.inject(SessionStore);
+    // Make newPerDay tiny so a due-only queue would be capped to 1.
+    TestBed.inject(SettingsStore).update({ newPerDay: 1 });
+    cardStore.hydrate([
+      makeCard('future-a', { due: toIsoDate(new Date(2026, 8, 5)) }),
+      makeCard('future-b', { due: toIsoDate(new Date(2026, 8, 6)) }),
+      makeCard('due-now', { due: toIsoDate(TODAY) }),
+    ]);
+    store.start('deck-1', TODAY, true);
+    expect(store.state().status).toBe('active');
+    expect(store.state().cardsDue).toBe(3);
+    // due ascending: 'due-now' (today) before the two future cards.
+    expect(store.current()?.id).toBe('due-now');
+  });
 
-The app is a static SPA. Build output: `dist/flashcard-srs/browser/` (Angular 22 `application` builder output directory).
+  it('forceAllCards with deckId null includes every card across all decks', () => {
+    const store = TestBed.inject(SessionStore);
+    cardStore.hydrate([
+      makeCard('a', { deckId: 'deck-1', due: toIsoDate(new Date(2026, 9, 1)) }),
+      makeCard('b', { deckId: 'deck-2', due: toIsoDate(new Date(2026, 9, 2)) }),
+    ]);
+    store.start(null, TODAY, true);
+    expect(store.state().cardsDue).toBe(2);
+  });
+```
 
-**Vercel (primary)** — `vercel.json` (written by scaffold):
+**Imports to add** at the top of the spec:
 
-```json
-{
-  "buildCommand": "pnpm build",
-  "outputDirectory": "dist/flashcard-srs/browser",
-  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+```ts
+import { SettingsStore } from './settings.store';
+```
+
+(`makeCard` already accepts a `Partial<SrsState>`; to override `deckId` we pass
+it in the partial via the second arg — but `makeCard`'s signature is
+`makeCard(id, state: Partial<SrsState>)`. To set `deckId` in the second test,
+either extend `makeCard` to accept a card-level override, or build the card
+inline. Simplest: extend `makeCard` to `makeCard(id, overrides: Partial<Card> = {})`
+merging into the card (not just `srs`). **Specified change:** update `makeCard`
+to spread `overrides` over the whole card and over `srs`:)
+
+Replace the existing `makeCard` with:
+
+```ts
+function makeCard(id: string, overrides: Partial<Card> = {}): Card {
+  return {
+    id,
+    deckId: 'deck-1',
+    front: `front-${id}`,
+    back: `back-${id}`,
+    tags: [],
+    createdAt: '2026-08-29T00:00:00.000Z',
+    updatedAt: '2026-08-29T00:00:00.000Z',
+    srs: {
+      algo: 'sm2',
+      state: 'new',
+      ease: 2.5,
+      intervalDays: 0,
+      reps: 0,
+      lapses: 0,
+      box: 1,
+      due: toIsoDate(TODAY),
+      lastReviewed: null,
+    },
+    ...overrides,
+    srs: { ...{ due: toIsoDate(TODAY), state: 'new' }, ...overrides.srs },
+  };
 }
 ```
 
-Deploy: `pnpm build` then `vercel --prod` (or connect repo; Vercel auto-detects pnpm via `packageManager` field).
+> This keeps all existing call sites valid: `makeCard('c1')`,
+> `makeCard('c1', { due: ... })` (the `due` now lives under `srs` via the
+> `...overrides.srs` merge — but the existing call sites pass `{ due: ... }` at
+> the **top level**, not under `srs`). **Important:** the current spec calls
+> `makeCard('c1', { due: toIsoDate(new Date(2026, 8, 5)) })` and
+> `makeCard('review-1', { state: 'review', due: ... })` — i.e. they pass
+> `Partial<SrsState>` (srs fields) directly. To preserve those calls **without
+> editing every call site**, keep `makeCard`'s second parameter as
+> `Partial<SrsState>` and add a **separate** optional third param for card-level
+> overrides:
+>
+> ```ts
+> function makeCard(id: string, srsOverrides: Partial<SrsState> = {}, cardOverrides: Partial<Card> = {}): Card {
+>   return {
+>     id,
+>     deckId: 'deck-1',
+>     front: `front-${id}`,
+>     back: `back-${id}`,
+>     tags: [],
+>     createdAt: '2026-08-29T00:00:00.000Z',
+>     updatedAt: '2026-08-29T00:00:00.000Z',
+>     srs: {
+>       algo: 'sm2',
+>       state: 'new',
+>       ease: 2.5,
+>       intervalDays: 0,
+>       reps: 0,
+>       lapses: 0,
+>       box: 1,
+>       due: toIsoDate(TODAY),
+>       lastReviewed: null,
+>       ...srsOverrides,
+>     },
+>     ...cardOverrides,
+>   };
+> }
+> ```
+>
+> Then the second new test uses `makeCard('a', { due: ... }, { deckId: 'deck-2' })`.
+> **Adopt this version** (it is the one that keeps all 14 existing 2-arg calls
+> and all `makeCard('x', { srs fields })` calls unchanged). Update the second new
+> test accordingly:
+>
+> ```ts
+>   it('forceAllCards with deckId null includes every card across all decks', () => {
+>     const store = TestBed.inject(SessionStore);
+>     cardStore.hydrate([
+>       makeCard('a', { due: toIsoDate(new Date(2026, 9, 1)) }),
+>       makeCard('b', { due: toIsoDate(new Date(2026, 9, 2)) }, { deckId: 'deck-2' }),
+>     ]);
+>     store.start(null, TODAY, true);
+>     expect(store.state().cardsDue).toBe(2);
+>   });
+> ```
 
-**Netlify (alternative)** — `netlify.toml` (written by scaffold):
+(`Card` and `SrsState` are already imported as types in this spec.)
 
-```toml
-[build]
-  command = "pnpm build"
-  publish = "dist/flashcard-srs/browser"
-[[redirects]]
-  from = "/*"
-  to = "/index.html"
-  status = 200
+#### 4.3C `src/app/features/decks/deck-detail.page.ts` — button label + enabled
+
+Replace the Study button block (currently):
+
+```html
+              <app-button leadingIcon="play" [disabled]="dueCount() === 0" (clicked)="goStudy()">
+                Study
+              </app-button>
 ```
 
-The SPA rewrite is mandatory so deep links like `/decks/:id/study` resolve to `index.html`.
+with:
 
-Set `packageManager: pnpm@11.x` in `package.json` (added by `ng new --package-manager=pnpm`) so both platforms use pnpm.
+```html
+              <app-button
+                leadingIcon="play"
+                [disabled]="cardCount() === 0"
+                (clicked)="goStudy()"
+              >
+                {{ dueCount() === 0 ? 'Practice All Cards (' + cardCount() + ')' : 'Study' }}
+              </app-button>
+```
+
+**No other change** to `deck-detail.page.ts`. `cardCount` and `dueCount`
+computeds already exist; `goStudy()` already navigates to `/decks/:id/study`.
+The `dueLabel()` badge ("X due") is unchanged. When `dueCount > 0` the label is
+`Study` and the button is enabled (cardCount > 0 since dueCount > 0 implies
+cards exist). When `dueCount === 0 && cardCount > 0` the label is
+`Practice All Cards (X)` and enabled. When `cardCount === 0` the button is
+disabled (nothing to study/practice).
+
+#### 4.3D `src/app/features/study/study-session.page.ts` — auto-detect practice
+
+**Import + inject `CardStore`.** Add to the imports at the top:
+
+```ts
+import { CardStore } from '../../core/store/card.store';
+```
+
+Add to the class injections (next to `sessionStore`/`settingsStore`):
+
+```ts
+  private readonly cardStore = inject(CardStore);
+```
+
+**Rewrite `startSession()`** from:
+
+```ts
+  protected startSession(): void {
+    if (this.sessionStore.state().status === 'done') this.sessionStore.finish();
+    this.sessionStore.start(this.deckId(), new Date());
+    if (this.sessionStore.state().status === 'active') {
+      // Focus the flashcard when the session begins.
+      requestAnimationFrame(() => {
+        (document.querySelector('app-study-flashcard .flip-card') as HTMLElement | null)?.focus();
+      });
+    }
+  }
+```
+
+to:
+
+```ts
+  protected startSession(): void {
+    if (this.sessionStore.state().status === 'done') this.sessionStore.finish();
+    const deckId = this.deckId();
+    // Practice mode: when a specific deck has nothing due but does have cards,
+    // study ALL of its cards (ignoring due dates / newPerDay). This also makes
+    // "Study Again" re-run the full deck after a practice session future-dates
+    // every card, instead of locking the user out.
+    const forceAllCards =
+      deckId !== null &&
+      this.cardStore.getDueCountForDeck(deckId) === 0 &&
+      this.cardStore.getCardsByDeck(deckId).length > 0;
+    this.sessionStore.start(deckId, new Date(), forceAllCards);
+    if (this.sessionStore.state().status === 'active') {
+      // Focus the flashcard when the session begins.
+      requestAnimationFrame(() => {
+        (document.querySelector('app-study-flashcard .flip-card') as HTMLElement | null)?.focus();
+      });
+    }
+  }
+```
+
+**No template change.** The `(studyAgain)="startSession()"` binding on
+`<app-session-summary>` is already correct and now restarts in practice mode
+when nothing is due. The `@switch` on `sessionStore.state().status` ('done' →
+summary, 'active' → study, else → empty state) is unchanged.
+
+**Flow verification (why each entry point now works):**
+- Deck-detail **Study** (dueCount > 0): `goStudy()` → study route →
+  `startSession()` sees `getDueCountForDeck > 0` → `forceAllCards = false` →
+  normal due session.
+- Deck-detail **Practice All Cards (X)** (dueCount === 0, cards > 0):
+  `goStudy()` → study route → `forceAllCards = true` → all cards, ordered by
+  due/createdAt.
+- **Study Again** after a practice session: every card was future-dated by the
+  scheduler during the practice run → `getDueCountForDeck === 0` →
+  `forceAllCards = true` → restarts the full deck. **Lockout loop eliminated.**
+- **Study Again** after a due session where some cards remain due:
+  `getDueCountForDeck > 0` → `forceAllCards = false` → normal due session
+  (correct).
+- **Global `/study`** (deckId null): `deckId !== null` is false →
+  `forceAllCards = false` → normal due-only behavior (unchanged).
+- **Direct load** of `/decks/:id/study` with nothing due: auto-practice (no
+  lockout).
 
 ---
 
-## 15. Phased Implementation Plan
+## 5. Tests to update / add (exact assertions)
 
-Each phase is independently buildable and verifiable. Run the phase's verify command; if green, commit with the exact message. Responsive checkpoints are part of every UI phase's gate.
+### 5.1 `src/app/core/storage/seed.loader.spec.ts` (UPDATE — required)
 
-### Phase 0 — Scaffold & Tooling
+| Test | Current | New |
+| --- | --- | --- |
+| `loads the four starter decks` | asserts deck names `['Spanish Basics','JS & TS Trivia','World Capitals','CLI Commands']` | **Unchanged** — names preserved. |
+| `generates unique deck and card ids` | unique ids | **Unchanged.** |
+| `links every card to its deck` | `expect(cards).toHaveLength(8)` | **Change to** `expect(cards).toHaveLength(64)` // 16 + 16 + 16 + 16. |
+| `assigns valid deck colors and default SRS state...` | colors in list; srs defaults | **Unchanged** — colors and `createNewSrsState` are identical. |
+| `preserves seed card content and tags` | `cards.filter(c => c.front === 'hola')[0]` → back `'hello'`, tags `['greeting']` | **Replace** with a spot-check on the new ordering card: |
 
-**Deliverables:** Run the scaffold script (section 2). Confirm `pnpm install`, `pnpm build`, `pnpm test` (vitest with no specs yet — passes), `pnpm lint` all succeed. Folder tree exists. `styles.css` has Tailwind tokens. `vercel.json` + `netlify.toml` present.
-**Verify:** `pnpm install && pnpm build && pnpm lint && pnpm test`
-**Responsive checkpoint:** n/a (no UI yet) — confirm `body` background uses token at 375px.
-**Commit:** `chore: scaffold angular 22 app with tailwind v4, vitest, eslint`
+New body for the content test:
 
-### Phase 1 — SRS Engine + Unit Tests
+```ts
+  it('preserves seed card content and tags', () => {
+    const { cards } = new SeedLoader().load();
+    const ordering = cards.find((c) => c.front.includes('politely order food'));
+    expect(ordering).toBeTruthy();
+    expect(ordering!.back).toContain('Quisiera');
+    expect(ordering!.tags).toContain('ordering');
+    // Sanity: a JS card carries a fenced code block in its back.
+    const equality = cards.find((c) => c.front.includes('`==` and `===`'));
+    expect(equality?.back).toContain('```javascript');
+  });
+```
 
-**Deliverables:** `core/models/*.model.ts` (all domain types). `core/srs/scheduler.ts` (interface), `sm2.scheduler.ts`, `leitner.scheduler.ts`, `scheduler.factory.ts`, `due-queue.ts`. `core/util/{date,id,clamp}.util.ts`. Full unit tests for SM-2 (ease clamping, interval sequence 1->6->6*EF, Again reset, Hard/Good/Easy modifiers, due date math across day boundaries), Leitner (box progression, interval powers), and `dueQueue` ordering + new-per-day cap.
-**Verify:** `pnpm test` (coverage on `core/srs/**` >= 90%).
-**Responsive checkpoint:** n/a (pure logic).
-**Commit:** `feat(srs): implement SM-2 and Leitner schedulers with due-queue and tests`
+### 5.2 `src/app/core/store/session.store.spec.ts` (UPDATE + ADD)
 
-### Phase 2 — Storage Layer + Seed + Import/Export Utilities
+- **UPDATE** `makeCard` to the 3-arg form `(id, srsOverrides, cardOverrides)`
+  shown in §4.3B (keeps all existing 2-arg / srs-field calls valid).
+- **ADD** the `SettingsStore` import.
+- **ADD** the two `forceAllCards` tests shown in §4.3B.
+- All 14 existing `store.start(...)` two-arg calls remain valid (3rd param
+  defaults to `false`).
 
-**Deliverables:** `core/storage/{storage.service,storage.keys,seed.loader}.ts`. `core/export-import/{json,csv}.{exporter,importer}.ts` + `schema.validator.ts`. Wire persistence in stores (stub stores created here, fleshed out in Phase 3). Seed loader reads the 4 JSON files. Validator + importer tests with malformed payloads.
-**Verify:** `pnpm test` (storage + validator + csv round-trip tests green); `pnpm build`.
-**Responsive checkpoint:** n/a.
-**Commit:** `feat(storage): add localStorage service, seed loader, json/csv import-export`
+### 5.3 `src/app/core/storage/storage.service.spec.ts` (ADD)
 
-### Phase 3 — Signals Stores + Markdown Service
+- **ADD** the `clear()` test shown in §4.2C. Existing 6 tests untouched.
 
-**Deliverables:** `core/store/{deck,card,session,streak,settings}.store.ts` with full types, computed selectors, and `effect()` persistence. `core/markdown/markdown.service.ts` (marked + DOMPurify). `AppComponent` theme binding effect + `color-scheme`/`theme-color`. Bootstrap factory runs seed on first run. Store unit tests (add/update/remove, cascade delete, dueCount, applyReview end-to-end with a real scheduler).
-**Verify:** `pnpm test && pnpm build`.
-**Responsive checkpoint:** confirm `.dark` toggles on `<html>` at 375px.
-**Commit:** `feat(state): add signals stores, markdown service, theme binding, bootstrap seed`
+### 5.4 `src/app/features/settings/settings.page.spec.ts` (ADD)
 
-### Phase 4 — Atoms (UI Primitives) & Tokens
+- **ADD** the reset-button test shown in §4.2D. Existing 2 tests untouched (the
+  reset button is not clicked by them).
 
-**Deliverables:** All `shared/atoms/*`: `Button`, `IconButton` (icon-only -> `aria-label` required), `Badge`, `Tag`, `Input`, `Textarea`, `ProgressBar`, `Surface` (card shell), `Modal`, `Drawer`, `Tooltip`, `Divider`, `Spinner`, `Icon` (inline SVG map, `aria-hidden` decorative). All use semantic token utilities; `focus-visible:ring-2 ring-accent`; tap targets >=44px; `touch-action: manipulation`; `prefers-reduced-motion` honored on any animated atom (Spinner).
-**Verify:** `pnpm build && pnpm lint` (component specs optional but encouraged for Modal/Drawer focus trap).
-**Responsive checkpoint:** every atom renders correctly at 375px and 1280px; modals become full-screen sheets at <640px.
-**Commit:** `feat(ui): add atomic primitives (button, input, modal, drawer, icon, ...)`
+### 5.5 No other specs change
 
-### Phase 5 — Molecules & Organisms
-
-**Deliverables:** `shared/molecules/*`: `DeckCard`, `CardRow`, `RatingControls`, `StatTile`, `EmptyState`, `SearchBar`, `TagInput`, `ConfirmDialog`, `ShortcutHelp`. `shared/organisms/*`: `AppShell`, `SidebarNav` (drawer on mobile), `TopBar`, `StudyFlashcard` (3D flip + a11y per section 11), `StreakCalendar`, `CardList` (table->cards), `DeckGrid`, `CardForm`, `DeckForm`, `SessionSummary`. `templates/default-layout.template.ts`.
-**Verify:** `pnpm build && pnpm lint`.
-**Responsive checkpoint:** full section 4.3 matrix verified for each organism at 375px and 1280px (sidebar->drawer, table->cards, grids stack, 2x2 rating grid on mobile).
-**Commit:** `feat(ui): add molecules and organisms with responsive layouts`
-
-### Phase 6 — Pages & Routing
-
-**Deliverables:** `app.routes.ts` with all routes (section 8). `features/dashboard`, `features/decks/{decks-list,deck-detail}`, `features/cards/card-form`, `features/settings` pages. URL state sync (`?q=`, `?sort=`, `?tag=`, `?tab=`). `NotFoundPage`. Dashboard composes `StatTile`, `StreakCalendar`, due-today deck list. DecksList + DeckDetail compose grid/list with search/filter. CardForm uses markdown editor + live preview. Settings has theme toggle, goals, algo, shortcuts help, import/export buttons (wired in Phase 8).
-**Verify:** `pnpm build && pnpm lint && pnpm test`.
-**Responsive checkpoint:** every page verified at 375px and 1280px per section 4.3; deep links work after reload (SPA rewrite not needed in dev but confirm router handles `/decks/:id/cards/new`).
-**Commit:** `feat(pages): add dashboard, decks, deck-detail, card-form, settings pages`
-
-### Phase 7 — Study Session
-
-**Deliverables:** `features/study/study-session.page.ts` using `sessionStore` + `StudyFlashcard` + `RatingControls` + `ProgressBar` + `SessionSummary`. Full keyboard map (section 12) with input-field guard. Focus management (focus card -> focus Good after flip -> focus summary action). "Again" re-queues in-session. On finish: `sessionStore.finish()` writes `SessionLog` + `streakStore.recordReviewDay()` + `cardStore` persistence. Exit-with-confirm (`Esc`) using `ConfirmDialog`, warning before discarding progress.
-**Verify:** `pnpm build && pnpm lint && pnpm test` (sessionStore flow tests).
-**Responsive checkpoint:** 3D flip + 2x2 rating at 375px; reduced-motion path swaps content instantly; no layout shift; progress bar pinned.
-**Commit:** `feat(study): implement study session with 3d flip, keyboard nav, and summary`
-
-### Phase 8 — Import/Export UI, Theming Polish, A11y Audit
-
-**Deliverables:** Wire Settings import/export buttons to the Phase 2 utilities; file input with inline errors + focus-first-error; merge-strategy prompt (replace/merge/new). Final dark-mode contrast sweep on pastel chips and rating colors. `<meta name="theme-color">` updates. Run the **Web Interface Guidelines** review (see section 16); fix all CRITICAL/HIGH findings, then MEDIUM/LOW. Final `pnpm build` production verification.
-**Verify:** `pnpm build && pnpm lint && pnpm test && pnpm format:check` (all green, zero TODOs).
-**Responsive checkpoint:** full app pass at 375px + 1280px; both deployment configs validated against `dist/flashcard-srs/browser`.
-**Commit:** `feat(polish): wire import-export ui, refine theming, fix a11y audit findings`
+Confirmed by grep: the only spec that reads seed JSON **content** is
+`seed.loader.spec.ts`. The `'hola'`/`'hello'` strings in `card.store.spec.ts`,
+`csv.*`, `json.*`, `schema.validator.spec.ts` are local fixtures unrelated to
+the seed files. No `deck-detail.page.spec.ts` or `study-session.page.spec.ts`
+exists. `due-queue.spec.ts` is untouched (practice mode bypasses
+`buildDueQueue`).
 
 ---
 
-## 16. AUDIT — Web Interface Guidelines Review
+## 6. Verification steps
 
-After Phase 8 (and as a running gate during Phases 4–7), the builder must run the `web-design-guidelines` skill against all files under `src/app/shared/**` and `src/app/features/**` (and `src/app/app.component.ts`, `src/index.html`, `src/styles.css`).
+### 6.1 Automated gates (must all pass)
 
-**Process:**
+```bash
+# from repo root
+pnpm install            # no lockfile change expected
+pnpm test               # vitest run — all specs green
+pnpm build              # ng build — exit 0, no type errors
+pnpm lint               # ng lint — zero errors
+pnpm format:check       # zero diffs (run pnpm format if it fails)
+```
 
-1. Invoke the skill with the file pattern (it fetches the latest Vercel Web Interface Guidelines and reports `file:line` findings).
-2. Triage findings by severity:
-   - **CRITICAL / HIGH (fix first, blocks release):** missing `aria-label` on icon-only buttons; missing `<label>`/`aria-label` on form controls; `<div onClick>` used as button; `outline-none` without `focus-visible` replacement; `transition: all`; tap targets <44px; no `prefers-reduced-motion` handling on the flip/spinner; missing `overscroll-behavior: contain` on modal/drawer; destructive delete without confirm/undo; large card lists without virtualization (deck with >50 cards -> virtualize `CardList`); hardcoded date/number formats (use `Intl.DateTimeFormat` / `Intl.NumberFormat`); images/SVGs without dimensions or `alt`/`aria-hidden`.
-   - **MEDIUM:** `...` -> `…`; straight `"` -> curly `“ ”`; `tabular-nums` on stat/streak numbers; `text-wrap: balance` on headings; empty-state coverage; URL state sync for filters; `touch-action: manipulation`; `color-scheme: dark` on `<html>`; `<meta name="theme-color">`; native `<select>` explicit colors.
-   - **LOW:** non-breaking spaces around units (`10 MB` -> `10&nbsp;MB`); `scroll-margin-top` on any heading anchors; placeholder style (`…` + example pattern); active voice copy; Title Case headings; specific button labels ("Save Card" not "Continue").
-3. Fix CRITICAL + HIGH in one batch -> commit. Fix MEDIUM in a second batch -> commit. Fix LOW in a third batch -> commit.
-4. Re-run the skill until zero CRITICAL/HIGH remain. Record residual LOW findings (if any) as a short note in the PR description, not in code.
+**Success criteria:**
+- `pnpm test`: every spec file passes. In particular:
+  - `seed.loader.spec.ts`: 64 cards, 4 decks, content spot-check passes.
+  - `session.store.spec.ts`: all 14 pre-existing tests + 2 new `forceAllCards`
+    tests pass.
+  - `storage.service.spec.ts`: 6 + 1 (`clear`) tests pass.
+  - `settings.page.spec.ts`: 2 + 1 (reset) tests pass.
+- `pnpm build`: `dist/flashcard-srs/browser` produced; AOT reports no errors.
+  In particular: no JSON parse errors from the four seed files (proves
+  `resolveJsonModule` validity), no "Cannot find name 'byPracticeOrder'", no
+  unused-import errors (`CardStore`/`BootstrapService`/`LocalStorageService`
+  all used), no `noUnusedLocals`/`noUnusedParameters` failures.
+- `pnpm lint`: zero errors.
+- `pnpm format:check`: zero diffs.
 
-**Circuit breaker:** if a single guideline fix fails 3 attempts, stop, document the attempted fix + exact error + hypothesis, and wait for guidance (per repo AGENTS.md).
+### 6.2 Manual runtime verification
+
+```bash
+pnpm start              # ng serve, then exercise the flows below
+```
+
+1. **Fresh seed load:** clear localStorage in DevTools, reload. Dashboard shows
+   4 decks; deck counts are 16 each (64 cards total). Open a deck — cards
+   render rich Markdown (headings, bullets, code blocks, inline code).
+2. **Reset action:** add a custom deck + card. Go to Settings → Data & tools →
+   click "Reset & Load Starter Decks". The status box shows "Reset complete.
+   Loaded 4 starter deck(s) and 64 card(s)." Dashboard now shows only the 4
+   starter decks (custom deck gone). Reload the page — still exactly 4 decks /
+   64 cards (no duplicate decks; `seeded` flag held). Check
+   `localStorage.getItem('flashcard-srs.seeded')` is `"true"` in DevTools.
+3. **Practice button:** pick a deck whose cards are all due (fresh seed). Study
+   it fully so every card is future-dated. Return to deck detail — the button
+   now reads "Practice All Cards (16)" and is enabled; the "X due" badge reads
+   0. Click it → a session starts with all 16 cards (progress bar advances
+   across 16). Complete it.
+4. **Study Again loop fixed:** from the summary of that practice session, click
+   "Study Again" — the full 16-card practice session restarts (no "Nothing due
+   right now" lockout). Repeat to confirm no loop.
+5. **Normal Study preserved:** in a deck with dueCount > 0, the button reads
+   "Study" and starts a due-only session (respecting `newPerDay`).
+6. **Empty deck guard:** delete all cards in a deck. Its button is disabled
+   (cardCount === 0); no "Practice All Cards (0)" clickable state.
+7. **Keyboard flow** still works end-to-end (Space reveal → 1–4 rate → N skip →
+   Esc exit → B back) — unchanged by these edits.
+8. **Undo** still works in both due and practice sessions (unchanged `undo()`
+   path).
+
+### 6.3 Responsive & a11y spot-check (per project rules)
+
+- At **375px**: the new "Starter decks" section stacks vertically; the danger
+  reset button is full-width-friendly (≥44px tap target via `app-button`); the
+  `role="status"` confirmation is announced by screen readers
+  (`aria-live="polite"`). The deck-detail "Practice All Cards (16)" label wraps
+  without overflow; the button stays ≥44px tall.
+- At **1280px+**: the data tab sections sit comfortably in the surface; the
+  reset button sits on its own row; the study session layout is unchanged.
+- Keyboard-only: Tab to "Reset & Load Starter Decks", Enter, hear the status
+  announcement; Tab to "Practice All Cards (16)", Enter, study the deck.
+
+### 6.4 Commit discipline (per AGENTS.md)
+
+After §6.1 gates are green, stage the changed files and commit in batches with
+Conventional Commits, e.g.:
+
+```
+feat(seed): replace starter decks with 16 rich markdown cards each
+feat(settings): add reset-and-load starter decks action
+feat(study): add practice-all-cards mode to remove daily lockouts
+test: update seed/session/storage/settings specs for new feature
+```
+
+Do **not** commit `PLAN.md` unless the team wants it tracked. Do **not**
+`git push`.
 
 ---
 
-_End of PLAN.md_
+## 7. Out of scope (explicitly not done)
+
+- No change to `session-summary.ts`, `bootstrap.service.ts`, `seed.loader.ts`,
+  `due-queue.ts`, `app.routes.ts`, `app.config.ts`, or any export/import spec.
+- No new route or query param; no toast/snackbar component.
+- No change to scheduler algorithms, SRS models, or the markdown renderer.
+- No change to the `BootstrapService.initialize()` early-return contract.
+- `PLAN.md` itself is an analysis artifact; not committed unless requested.

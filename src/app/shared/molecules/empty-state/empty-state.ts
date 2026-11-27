@@ -12,7 +12,17 @@ import type { IconName } from '../../atoms/icon/icon';
       >
         <app-icon [name]="icon()" [size]="24" />
       </span>
-      <h3 class="text-fg text-base font-semibold [text-wrap:balance]">{{ title() }}</h3>
+      @switch (headingLevel()) {
+        @case (1) {
+          <h1 class="text-fg text-base font-semibold [text-wrap:balance]">{{ title() }}</h1>
+        }
+        @case (2) {
+          <h2 class="text-fg text-base font-semibold [text-wrap:balance]">{{ title() }}</h2>
+        }
+        @default {
+          <h3 class="text-fg text-base font-semibold [text-wrap:balance]">{{ title() }}</h3>
+        }
+      }
       @if (description()) {
         <p class="text-fg-muted max-w-sm text-sm">{{ description() }}</p>
       }
@@ -26,4 +36,6 @@ export class EmptyState {
   readonly icon = input<IconName>('info');
   readonly title = input.required<string>();
   readonly description = input<string | null>(null);
+  /** Heading level for the title so pages can fit it into their outline (h1–h3). */
+  readonly headingLevel = input<1 | 2 | 3>(3);
 }

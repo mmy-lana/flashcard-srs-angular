@@ -14,6 +14,12 @@ export default defineConfig(({ mode }) => ({
       reporter: ['text', 'html'],
       include: ['src/app/core/**/*.ts'],
       exclude: ['src/app/core/**/*.spec.ts'],
+      thresholds: {
+        statements: 95,
+        branches: 85,
+        functions: 95,
+        lines: 95,
+      },
     },
   },
 }));

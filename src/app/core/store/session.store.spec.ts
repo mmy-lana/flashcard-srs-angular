@@ -4,7 +4,7 @@ import type { Card } from '../models/card.model';
 import type { SrsState } from '../models/srs.model';
 import { toIsoDate } from '../util/date.util';
 import { CardStore } from './card.store';
-import { SessionStore } from './session.store';
+import { SESSION_CLOCK, SessionStore } from './session.store';
 import { SettingsStore } from './settings.store';
 import { StreakStore } from './streak.store';
 
@@ -44,7 +44,9 @@ describe('SessionStore', () => {
 
   beforeEach(() => {
     window.localStorage.clear();
-    TestBed.configureTestingModule({});
+    TestBed.configureTestingModule({
+      providers: [{ provide: SESSION_CLOCK, useValue: () => new Date(TODAY) }],
+    });
     cardStore = TestBed.inject(CardStore);
   });
 

@@ -1,4 +1,4 @@
-import { Injectable, computed, effect, inject, signal } from '@angular/core';
+import { Injectable, InjectionToken, computed, effect, inject, signal } from '@angular/core';
 import type { Card } from '../models/card.model';
 import type { SessionLog, SessionReview } from '../models/session.model';
 import type { Grade, SrsState } from '../models/srs.model';
@@ -26,6 +26,12 @@ export interface UndoEntry {
   previousSrs: SrsState;
   previousQueue: string[];
 }
+
+/** Injectable clock so date-stamping in the store is deterministic under test. */
+export const SESSION_CLOCK = new InjectionToken<() => Date>('SESSION_CLOCK', {
+  providedIn: 'root',
+  factory: () => () => new Date(),
+});
 
 export const INITIAL_SESSION_STATE: SessionState = {
   status: 'idle',
@@ -82,6 +88,7 @@ export class SessionStore {
   private readonly settingsStore = inject(SettingsStore);
   private readonly streakStore = inject(StreakStore);
   private readonly storage = inject(LocalStorageService);
+  private readonly now = inject(SESSION_CLOCK);
 
   constructor() {
     this._sessions.set(this.storage.get<SessionLog[]>(STORAGE_KEYS.sessions, []));
@@ -108,7 +115,7 @@ export class SessionStore {
       currentId: currentId ?? null,
       revealed: false,
       reviews: [],
-      startedAt: new Date().toISOString(),
+      startedAt: this.now().toISOString(),
       cardsDue: ids.length,
     });
   }
@@ -136,7 +143,7 @@ export class SessionStore {
       { card, previousSrs: { ...card.srs }, previousQueue: state.queue },
     ]);
     this.cardStore.applyReview(card, grade, today);
-    const review: SessionReview = { cardId: card.id, grade, ts: new Date().toISOString() };
+    const review: SessionReview = { cardId: card.id, grade, ts: this.now().toISOString() };
 
     const nextQueue = grade === 'again' ? [...state.queue, card.id] : state.queue;
     const nextId = nextQueue[0] ?? null;
@@ -193,14 +200,14 @@ export class SessionStore {
     const log: SessionLog = {
       id: createId(),
       deckId: state.deckId,
-      startedAt: state.startedAt ?? new Date().toISOString(),
-      endedAt: new Date().toISOString(),
+      startedAt: state.startedAt ?? this.now().toISOString(),
+      endedAt: this.now().toISOString(),
       reviews: [...state.reviews],
       cardsDue: state.cardsDue,
       cardsDone: state.reviews.length,
     };
     this._sessions.update((list) => [...list, log]);
-    this.streakStore.recordReviewDay(new Date());
+    this.streakStore.recordReviewDay(this.now());
     this._state.set({ ...INITIAL_SESSION_STATE });
     return log;
   }
