@@ -19,7 +19,8 @@ network traffic with your data. See [Privacy](#privacy).
 - **Study sessions** — a due-today queue with four grades (*Again*, *Hard*,
   *Good*, *Easy*), full-bleed focus mode, undo of the last review, keyboard
   shortcuts (press `?` in a session for the map), and a session summary on
-  completion or exit.
+  completion or exit. Opening a deck that has cards but nothing due starts a
+  practice pass over the whole deck instead of dead-ending.
 - **Dashboard** — due-today counts, daily review activity, and a streak
   calendar (current/longest streak over a rolling 365-day history).
 - **Settings** — light/dark/system theme, daily review goal, new-cards-per-day
