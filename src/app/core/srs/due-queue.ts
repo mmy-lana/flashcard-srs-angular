@@ -23,8 +23,13 @@ function byDueAscending(a: Card, b: Card): number {
 /**
  * Builds the "due today" queue.
  * Order: `new` cards first (capped at `newPerDay`), then `relearning`,
- * then `review`, each ordered by due date ascending (oldest first) with
- * lapsing cards (more lapses) first as the tie-breaker.
+ * then `learning`, then `review`, each ordered by due date ascending
+ * (oldest first) with lapsing cards (more lapses) first as the tie-breaker.
+ *
+ * `learning` must be included: both schedulers move a card into that state
+ * after its first passing grade (SM-2 1 -> 6 -> 6*ease ladder; Leitner box 1
+ * -> learning), so a due `learning` card that is filtered out is never shown
+ * again and never advances to `review`.
  */
 export function buildDueQueue(
   cards: Card[],
@@ -39,7 +44,8 @@ export function buildDueQueue(
     .sort(byDueAscending)
     .slice(0, newPerDay);
   const relearning = dueCards.filter((c) => c.srs.state === 'relearning').sort(byDueAscending);
+  const learning = dueCards.filter((c) => c.srs.state === 'learning').sort(byDueAscending);
   const review = dueCards.filter((c) => c.srs.state === 'review').sort(byDueAscending);
 
-  return [...fresh, ...relearning, ...review];
+  return [...fresh, ...relearning, ...learning, ...review];
 }
