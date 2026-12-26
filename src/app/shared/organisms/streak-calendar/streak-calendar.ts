@@ -59,7 +59,7 @@ interface DayCell {
           [attr.aria-label]="monthLabel()"
         >
           @for (weekday of WEEKDAYS; track weekday) {
-            <span class="text-fg-muted text-[10px] font-medium uppercase">{{ weekday }}</span>
+            <span class="text-fg-muted text-xs font-medium uppercase">{{ weekday }}</span>
           }
           @for (cell of monthGrid(); track cell) {
             @if (cell) {
